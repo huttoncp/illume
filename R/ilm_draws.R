@@ -240,8 +240,26 @@ ilm_draws_setup <- function(object, given, blocks = NULL) {
   ## with S the covariance of the free coordinates
   if (!is.null(dirs)) {
     A <- t(dirs[free, , drop = FALSE])
-    SA <- as.matrix(Matrix::solve(ch, t(A), system = "A"))
-    ASA <- A %*% SA
+    ## Restricted to the free coordinates, two held directions can become one:
+    ## with an AR block held whole, a direction that lay in it but for a
+    ## rounding-sized part elsewhere (1.6e-12 on theta, in one fit) survives
+    ## the test above and is then the same direction as another, and A S A'
+    ## was exactly singular (or nearly, which turns the correction into noise
+    ## times 1/eigenvalue). The conditioning needs only the span of the held
+    ## directions, so when A has lost rank it is replaced by an orthonormal
+    ## basis of that span; a set of full rank is used as it is, so every draw
+    ## that worked before is unchanged.
+    sv <- svd(A, nu = 0L)
+    ok <- sv$d > 1e-8 * max(sv$d, 0)
+    if (!all(ok)) {
+      n_held <- n_held - sum(!ok)
+      A <- if (any(ok)) t(sv$v[, ok, drop = FALSE]) else NULL
+      if (is.null(A)) dirs <- NULL
+    }
+    if (!is.null(A)) {
+      SA <- as.matrix(Matrix::solve(ch, t(A), system = "A"))
+      ASA <- A %*% SA
+    }
   }
   list(mu = mu, rn = rn, n = n, keep = keep, hold = hold, free = free, ch = ch,
        dirs = dirs, A = A, SA = SA, ASA = ASA, n_held = n_held)
