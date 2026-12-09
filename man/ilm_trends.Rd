@@ -17,7 +17,8 @@ ilm_trends(
 )
 }
 \arguments{
-\item{object}{A fitted \code{"ilm_model"} object.}
+\item{object}{A fitted \code{"ilm_model"} object, or an \code{\link[=ilm_aov_ez]{ilm_aov_ez()}} result,
+whose companion mixed model is used.}
 
 \item{specs}{Factor(s) to compute the slope within, as a character vector.}
 

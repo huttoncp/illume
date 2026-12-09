@@ -65,7 +65,8 @@
 #' reference grid, the same weighting, the same covariance -- and differ only
 #' in what fills the contrast matrix.
 #'
-#' @param object A fitted `"ilm_model"` object.
+#' @param object A fitted `"ilm_model"` object, or an [ilm_aov_ez()] result,
+#'   whose companion mixed model is used.
 #' @param specs Factor(s) to compute the slope within, as a character vector.
 #' @param var The continuous predictor whose slope is wanted.
 #' @param at Named list fixing other predictors, as in [ilm_emmeans()]. The
@@ -108,6 +109,7 @@ ilm_trends <- function(object, specs, var, at = NULL,
                        weights = c("equal", "proportional", "cells"),
                        delta = NULL, level = 0.95, df = "auto") {
   weights <- match.arg(weights)
+  object <- ilm_aov_as_fit(object, "slopes")
   if (!inherits(object, "ilm_model"))
     stop("`object` must be a fitted ilm_model, not ", class(object)[1],
          call. = FALSE)

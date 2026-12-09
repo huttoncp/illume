@@ -1,5 +1,36 @@
 # illume 0.0.8.9003
 
+* (Draft wording, for Craig.) `ilm_aov_ez()` follows up every significant
+  interaction, however few levels its factors have. Before, a term none of
+  whose factors had three levels got nothing, so a 2 x 2 interaction was
+  reported without a follow-up. Now each factor of the term is compared within
+  every combination of the levels of the others, for a term of any order: a
+  three-way term used to get every pairwise comparison of its cells, and now
+  gets those simple effects. A main effect of a two-level factor is still not
+  followed up, because its F test is the comparison.
+  * When a significant term is contained in a significant term of more
+    factors that is followed up (A in A:B, or A:B in A:B:C), only the higher
+    term is followed up and a note names the lower. Before, both were. Name
+    the lower term in `posthoc` to follow it up as well.
+  * New `max_x_order` (the most factors in a term that `"auto"` follows up;
+    `Inf` by default) and `adjust` (how each block of comparisons is
+    adjusted: `"default"`, the single-step studentized maximum as before,
+    `"holm"`, `"bonferroni"`, `"BH"` or `"none"`).
+  * `alpha` is now checked: a number between 0 and 1. A name in `posthoc` that
+    is not a term is now an error that lists the terms; it was skipped without
+    a word. A follow-up that cannot be made is now a warning and a note naming
+    the term and the error; it was dropped without a word.
+  * `summary()` of an `ilm_aov_ez()` result is new. Its notes, and `print()`'s,
+    now print one wrapped line to a line; they used to run together.
+
+* `ilm_contrast()` takes `adjust = "holm"` and `adjust = "BH"`. Holm's p-values
+  come with Bonferroni's intervals, so that an interval that excludes zero is
+  always a comparison Holm's method finds significant; Benjamini and
+  Hochberg's come with unadjusted intervals, since a false-discovery-rate
+  adjustment has no simultaneous interval. The print says which. `ilm_emmeans()`
+  and `ilm_trends()` also accept an `ilm_aov_ez()` result, and use its
+  companion mixed model.
+
 * `ilm_data()` is now exported, and `ilm_is_reml()` is new. `ilm_data(fit)`
   returns the rows a fit was made from, with the variables that transformed
   terms are built from added back: a time inside `poly(t, 2)` comes back as

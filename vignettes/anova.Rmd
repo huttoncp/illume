@@ -176,9 +176,11 @@ adjusting a broken test.
 An F test with three or more levels tells you the means are not all the same. It
 does not tell you which ones differ, and that is usually the finding.
 
-`ilm_aov_ez()` does this for you, for significant effects where there is
-something to compare. (A two-level factor is skipped: its F test *is* the
-comparison.)
+<!-- (Draft wording, for Craig.) -->
+`ilm_aov_ez()` does this for you, for every significant effect where there is
+something to compare. (A main effect of a two-level factor is skipped: its F
+test *is* the comparison. An interaction of two-level factors is not, because
+its follow-up is each factor's comparison at each level of the other.)
 
 For a **main effect**, it is the pairwise comparisons. For an **interaction**,
 it is something more useful.
@@ -224,6 +226,29 @@ what the interaction was pointing at.
 
 The other direction -- how each dose group changes across sessions -- is in the
 same object, below.
+
+### Two levels, three-way terms, and what `"auto"` leaves out
+
+<!-- (Draft wording, for Craig.) -->
+A 2 × 2 interaction is followed up the same way: each factor's comparison at
+each level of the other, in both directions. A three-way term gets each factor
+within every combination of the other two, and a four-way term the same with
+three held still. Each combination is a *block*, and the adjustment for
+multiple comparisons is made within a block.
+
+When a term and a term that contains it are both significant -- A and A:B, or
+A:B and A:B:C -- `"auto"` follows up the higher one only, and a note says which
+it left out. Name the other one to get it as well:
+
+```{r}
+a <- ilm_aov_ez("id", "recall", d, between = "dose", within = "session",
+                posthoc = c("dose:session", "dose"))
+```
+
+A name runs whether or not the term is significant, and the factors can be
+named in either order. `max_x_order` caps the number of factors in the terms
+`"auto"` follows up, `alpha` sets the threshold, and `adjust` picks how each
+block is adjusted: the default, `"holm"`, `"bonferroni"`, `"BH"` or `"none"`.
 
 ### "Significant in one group but not the other" is not an interaction
 

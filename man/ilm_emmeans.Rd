@@ -17,7 +17,10 @@ ilm_emmeans(
 )
 }
 \arguments{
-\item{object}{A fitted \code{\link[=ilm_model]{ilm_model()}}.}
+\item{object}{A fitted \code{\link[=ilm_model]{ilm_model()}}, or an \code{\link[=ilm_aov_ez]{ilm_aov_ez()}} result, whose
+companion mixed model is used. (Draft wording, for Craig:) The means then
+come from that model's single pooled error, not from the classical
+stratum-specific error terms of the ANOVA table.}
 
 \item{specs}{Variables to keep, as a character vector. Everything else is
 averaged over or held at its mean.}

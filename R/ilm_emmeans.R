@@ -181,7 +181,10 @@ ilm_emm_avg <- function(mm, g, specs, w) {
 #' centre is also conditional on the group rather than population-averaged --
 #' [ilm_ame()] is the population-averaged quantity.
 #'
-#' @param object A fitted [ilm_model()].
+#' @param object A fitted [ilm_model()], or an [ilm_aov_ez()] result, whose
+#'   companion mixed model is used. (Draft wording, for Craig:) The means then
+#'   come from that model's single pooled error, not from the classical
+#'   stratum-specific error terms of the ANOVA table.
 #' @param specs Variables to keep, as a character vector. Everything else is
 #'   averaged over or held at its mean.
 #' @param at Named list fixing particular values, for instance
@@ -219,6 +222,7 @@ ilm_emmeans <- function(object, specs, at = NULL,
                         type = c("link", "response"), level = 0.95,
                         per = NULL, df = "auto") {
   weights <- match.arg(weights); type <- match.arg(type)
+  object <- ilm_aov_as_fit(object, "marginal means")
   if (!inherits(object, "ilm_model"))
     stop("`object` must be a fitted ilm_model, not ", class(object)[1],
          call. = FALSE)
@@ -560,11 +564,18 @@ ilm_contrast_matrix <- function(lab, method, ref = NULL) {
 #' comparisons chosen in advance. With a single contrast there is nothing to
 #' adjust and the column reads `"none"` whatever was asked.
 #'
+#' `"holm"` and `"BH"` (Benjamini and Hochberg's false discovery rate) adjust
+#' the p-values by [stats::p.adjust()] within the call. (Draft wording, for
+#' Craig:) Neither has a joint interval of its own, so the intervals are
+#' labelled: under `"holm"` they are Bonferroni's, so that an interval that
+#' excludes 0 is always a comparison Holm's method also finds significant, and
+#' under `"BH"` they are unadjusted. The print says which.
+#'
 #' @param object An [ilm_emmeans()] result.
 #' @param method `"pairwise"`, `"trt.vs.ctrl"` or `"poly"`. The last assumes
 #'   the levels are ordered and equally spaced.
 #' @param ref Reference level for `"trt.vs.ctrl"`.
-#' @param adjust `"max_t"`, `"bonferroni"` or `"none"`.
+#' @param adjust `"max_t"`, `"bonferroni"`, `"holm"`, `"BH"` or `"none"`.
 #' @param level Confidence level for the family.
 #' @param nsim Draws used to find the studentized-maximum critical value.
 #' @param seed Random seed for that simulation.
@@ -602,7 +613,8 @@ ilm_contrast.default <- function(object, ...)
 ilm_contrast.ilm_emm <- function(object,
                                  method = c("pairwise", "trt.vs.ctrl", "poly"),
                                  ref = NULL,
-                                 adjust = c("max_t", "bonferroni", "none"),
+                                 adjust = c("max_t", "bonferroni", "holm", "BH",
+                                            "none"),
                                  level = 0.95, nsim = 20000L, seed = 1L, ...) {
   ilm_rng_restore(seed)                  # the user's random stream, put back on exit
   method <- match.arg(method); adjust <- match.arg(adjust)
@@ -680,7 +692,19 @@ ilm_contrast.ilm_emm <- function(object,
   } else if (adjust == "bonferroni") {
     crit <- stats::qt(1 - (1 - level) / (2 * m), df)
     padj <- pmin(1, m * praw)
+  } else if (adjust == "holm") {
+    ## Holm has no interval of its own. Bonferroni's are the ones that agree
+    ## with it: an interval that excludes 0 is always a Holm rejection, which
+    ## the unadjusted interval cannot promise.
+    crit <- stats::qt(1 - (1 - level) / (2 * m), df)
+    padj <- stats::p.adjust(praw, "holm")
+  } else if (adjust == "BH") {
+    ## a false-discovery-rate adjustment has no simultaneous interval, so the
+    ## intervals stay unadjusted, and the print says so
+    padj <- stats::p.adjust(praw, "BH")
   }
+  interval <- switch(adjust, max_t = "joint", bonferroni = "bonferroni",
+                     holm = "bonferroni", "unadjusted")
 
   out <- data.frame(contrast = rownames(C), estimate = est, se = se, df = df,
                     lower = est - crit * se, upper = est + crit * se,
@@ -688,7 +712,7 @@ ilm_contrast.ilm_emm <- function(object,
                     n_contrasts = m, stringsAsFactors = FALSE)
   rownames(out) <- NULL
   structure(out, class = c("ilm_contrast", "data.frame"),
-            level = level, type = attr(object, "type"),
+            level = level, interval = interval, type = attr(object, "type"),
             family = attr(object, "family"), weights = attr(object, "weights"),
             df_method = attr(ddf, "method"),
             df_fallback = attr(ddf, "fallback"))
@@ -732,5 +756,15 @@ print.ilm_contrast <- function(x, ...) {
     cat("\n  Intervals hold jointly at",
         sprintf("%.0f%%", 100 * attr(x, "level")),
         "across all", nrow(x), "comparisons.\n")
+  ## (Draft wording, for Craig.) Holm and BH have no intervals of their own,
+  ## so the intervals' kind is stated beside the p-values they do not match.
+  if (x$adjust[1] == "holm")
+    cat("\n  p_adj is Holm's. The intervals are Bonferroni's, at",
+        sprintf("%.0f%%", 100 * attr(x, "level")),
+        "across all", nrow(x), "comparisons; one that excludes 0 is always a\n",
+        "  comparison Holm's method also finds significant.\n")
+  if (x$adjust[1] == "BH")
+    cat("\n  p_adj is Benjamini-Hochberg's. The intervals are NOT adjusted:",
+        "a false-discovery-rate\n  adjustment has no simultaneous interval.\n")
   invisible(x)
 }

@@ -2,6 +2,8 @@
 % Please edit documentation in R/ilm_aov_ez.R, R/zzz-iml-aliases.R
 \name{ilm_aov_ez}
 \alias{ilm_aov_ez}
+\alias{print.ilm_aov_ez}
+\alias{summary.ilm_aov_ez}
 \alias{iml_aov_ez}
 \title{Factorial and repeated-measures ANOVA}
 \usage{
@@ -19,8 +21,14 @@ ilm_aov_ez(
   posthoc = "auto",
   alpha = 0.05,
   correction = c("auto", "GG", "HF", "none"),
+  max_x_order = Inf,
+  adjust = c("default", "holm", "bonferroni", "BH", "none"),
   verbose = TRUE
 )
+
+\method{print}{ilm_aov_ez}(x, digits = 3, ...)
+
+\method{summary}{ilm_aov_ez}(object, digits = 3, ...)
 }
 \arguments{
 \item{id}{Column identifying the participant.}
@@ -50,23 +58,62 @@ because the design fixed the fixed effects before any data were seen.}
 \item{fun_aggregate}{Applied when a participant has several rows per cell.
 Defaults to the mean, with a message saying it happened.}
 
-\item{posthoc}{Follow a significant effect with pairwise comparisons.
-\code{"auto"} does it for significant effects involving a factor with three or
-more levels; \code{FALSE} never does; a character vector names effects.}
+\item{posthoc}{Follow a significant effect with comparisons. \code{"auto"} does
+it for each term whose p-value is below \code{alpha}, except a main effect of a
+two-level factor (its F test is the comparison), and except a term that a
+followed-up term of more factors contains: with A, A:B and A:B:C all
+significant, only A:B:C is followed up, and a note names the others.
+\code{FALSE} never does. A character vector names terms, as \code{"A:B"} with the
+factors' names in any order; a named term is followed up whatever its
+p-value and order, and a name that is not a term is refused with the list
+of terms. (Draft wording, for Craig.)
 
-\item{alpha}{Threshold for deciding what \code{posthoc} follows up, and for
-flagging sphericity.}
+A term's follow-ups are its simple effects: each factor of the term in
+turn, compared within every combination of the levels of the others, so
+that a 2 x 2 interaction gets each factor's comparison at each level of
+the other, in both directions. A main effect gets its pairwise
+comparisons. A term with a covariate gets the covariate's slope at each
+level of the factor, and the differences between them.}
+
+\item{alpha}{Threshold, a number between 0 and 1, for deciding what
+\code{posthoc} follows up, and for flagging sphericity.}
 
 \item{correction}{Sphericity correction applied to the reported p-value:
 \code{"auto"} (Greenhouse-Geisser when Mauchly's test rejects), \code{"GG"},
 \code{"HF"}, or \code{"none"}.}
 
+\item{max_x_order}{The largest number of factors in a term that
+\code{posthoc = "auto"} follows up: \code{Inf} (the default, no cap) or a whole
+number of 2 or more. A term named in \code{posthoc} is not capped. When a term
+is over the cap, the lower-order terms it contains are followed up in its
+place.}
+
+\item{adjust}{How the follow-up p-values are adjusted, within each block of
+comparisons (one combination of the levels of the factors held still):
+\code{"default"} (the single-step studentized maximum, which is Tukey's method
+on pairwise comparisons), \code{"holm"}, \code{"bonferroni"}, \code{"BH"} or \code{"none"}; as
+in \code{\link[=ilm_contrast]{ilm_contrast()}}. Intervals follow the adjustment where it has one:
+Holm's p-values come with Bonferroni's intervals, and Benjamini and
+Hochberg's with unadjusted ones, as each print says.}
+
 \item{verbose}{Narrate the checks.}
+
+\item{x, object}{An \code{ilm_aov_ez()} result, for \code{print()} and \code{summary()}.
+(Draft wording, for Craig:) \code{print()} shows the table, the sphericity
+tests that could be made, the follow-up comparisons and the notes;
+\code{summary()} shows the same and, besides, each effect's sums of squares and
+partial eta squared, and the sphericity table in full, with the correction
+each effect's reported p-value used.}
+
+\item{digits}{Digits shown by \code{print()} and \code{summary()}.}
+
+\item{...}{Not used.}
 }
 \value{
 An object of class \code{"ilm_aov_ez"}: \code{anova} (the table),
 \code{sphericity}, \code{fit} (the companion \code{\link[=ilm_model]{ilm_model()}}), \code{posthoc}, \code{notes},
-and the design.
+and the design. \code{\link[=ilm_emmeans]{ilm_emmeans()}} and \code{\link[=ilm_trends]{ilm_trends()}} accept it and use
+\code{fit}.
 }
 \description{
 Specify the design by naming columns -- the participant, the outcome, which

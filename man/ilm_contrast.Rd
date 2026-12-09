@@ -15,7 +15,7 @@ ilm_contrast(object, ...)
   object,
   method = c("pairwise", "trt.vs.ctrl", "poly"),
   ref = NULL,
-  adjust = c("max_t", "bonferroni", "none"),
+  adjust = c("max_t", "bonferroni", "holm", "BH", "none"),
   level = 0.95,
   nsim = 20000L,
   seed = 1L,
@@ -34,7 +34,7 @@ the levels are ordered and equally spaced.}
 
 \item{ref}{Reference level for \code{"trt.vs.ctrl"}.}
 
-\item{adjust}{\code{"max_t"}, \code{"bonferroni"} or \code{"none"}.}
+\item{adjust}{\code{"max_t"}, \code{"bonferroni"}, \code{"holm"}, \code{"BH"} or \code{"none"}.}
 
 \item{level}{Confidence level for the family.}
 
@@ -71,6 +71,13 @@ rather than bootstrapped. This is the same construction
 \code{"bonferroni"} is the conservative fallback and \code{"none"} is there for
 comparisons chosen in advance. With a single contrast there is nothing to
 adjust and the column reads \code{"none"} whatever was asked.
+
+\code{"holm"} and \code{"BH"} (Benjamini and Hochberg's false discovery rate) adjust
+the p-values by \code{\link[stats:p.adjust]{stats::p.adjust()}} within the call. (Draft wording, for
+Craig:) Neither has a joint interval of its own, so the intervals are
+labelled: under \code{"holm"} they are Bonferroni's, so that an interval that
+excludes 0 is always a comparison Holm's method also finds significant, and
+under \code{"BH"} they are unadjusted. The print says which.
 }
 
 \examples{

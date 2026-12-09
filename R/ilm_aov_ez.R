@@ -66,18 +66,52 @@
 #'   because the design fixed the fixed effects before any data were seen.
 #' @param fun_aggregate Applied when a participant has several rows per cell.
 #'   Defaults to the mean, with a message saying it happened.
-#' @param posthoc Follow a significant effect with pairwise comparisons.
-#'   `"auto"` does it for significant effects involving a factor with three or
-#'   more levels; `FALSE` never does; a character vector names effects.
-#' @param alpha Threshold for deciding what `posthoc` follows up, and for
-#'   flagging sphericity.
+#' @param posthoc Follow a significant effect with comparisons. `"auto"` does
+#'   it for each term whose p-value is below `alpha`, except a main effect of a
+#'   two-level factor (its F test is the comparison), and except a term that a
+#'   followed-up term of more factors contains: with A, A:B and A:B:C all
+#'   significant, only A:B:C is followed up, and a note names the others.
+#'   `FALSE` never does. A character vector names terms, as `"A:B"` with the
+#'   factors' names in any order; a named term is followed up whatever its
+#'   p-value and order, and a name that is not a term is refused with the list
+#'   of terms. (Draft wording, for Craig.)
+#'
+#'   A term's follow-ups are its simple effects: each factor of the term in
+#'   turn, compared within every combination of the levels of the others, so
+#'   that a 2 x 2 interaction gets each factor's comparison at each level of
+#'   the other, in both directions. A main effect gets its pairwise
+#'   comparisons. A term with a covariate gets the covariate's slope at each
+#'   level of the factor, and the differences between them.
+#' @param alpha Threshold, a number between 0 and 1, for deciding what
+#'   `posthoc` follows up, and for flagging sphericity.
+#' @param max_x_order The largest number of factors in a term that
+#'   `posthoc = "auto"` follows up: `Inf` (the default, no cap) or a whole
+#'   number of 2 or more. A term named in `posthoc` is not capped. When a term
+#'   is over the cap, the lower-order terms it contains are followed up in its
+#'   place.
+#' @param adjust How the follow-up p-values are adjusted, within each block of
+#'   comparisons (one combination of the levels of the factors held still):
+#'   `"default"` (the single-step studentized maximum, which is Tukey's method
+#'   on pairwise comparisons), `"holm"`, `"bonferroni"`, `"BH"` or `"none"`; as
+#'   in [ilm_contrast()]. Intervals follow the adjustment where it has one:
+#'   Holm's p-values come with Bonferroni's intervals, and Benjamini and
+#'   Hochberg's with unadjusted ones, as each print says.
 #' @param correction Sphericity correction applied to the reported p-value:
 #'   `"auto"` (Greenhouse-Geisser when Mauchly's test rejects), `"GG"`,
 #'   `"HF"`, or `"none"`.
 #' @param verbose Narrate the checks.
+#' @param x,object An `ilm_aov_ez()` result, for `print()` and `summary()`.
+#'   (Draft wording, for Craig:) `print()` shows the table, the sphericity
+#'   tests that could be made, the follow-up comparisons and the notes;
+#'   `summary()` shows the same and, besides, each effect's sums of squares and
+#'   partial eta squared, and the sphericity table in full, with the correction
+#'   each effect's reported p-value used.
+#' @param digits Digits shown by `print()` and `summary()`.
+#' @param ... Not used.
 #' @return An object of class `"ilm_aov_ez"`: `anova` (the table),
 #'   `sphericity`, `fit` (the companion [ilm_model()]), `posthoc`, `notes`,
-#'   and the design.
+#'   and the design. [ilm_emmeans()] and [ilm_trends()] accept it and use
+#'   `fit`.
 #' @seealso [ilm_model()] for the general engine, [ilm_emmeans()] and
 #'   [ilm_contrast()] for follow-ups, [ilm_trends()] when the interaction is
 #'   with a continuous predictor.
@@ -102,8 +136,12 @@ ilm_aov_ez <- function(id, dv, data, between = NULL, within = NULL,
                        engine = c("aov", "mixed"), reml = TRUE,
                        fun_aggregate = NULL, posthoc = "auto", alpha = 0.05,
                        correction = c("auto", "GG", "HF", "none"),
+                       max_x_order = Inf,
+                       adjust = c("default", "holm", "bonferroni", "BH", "none"),
                        verbose = TRUE) {
   engine <- match.arg(engine); correction <- match.arg(correction)
+  adjust <- match.arg(adjust)
+  ilm_aov_check_args(posthoc, alpha, max_x_order)
   ## the data as the caller wrote it, so a call named in the narration runs
   ## as written
   data_name <- deparse1(substitute(data))
@@ -245,6 +283,13 @@ ilm_aov_ez <- function(id, dv, data, between = NULL, within = NULL,
                                 lower.tail = FALSE)
   }
 
+  ## ---- which terms get a follow-up -----------------------------------------
+  ## Decided here, before the companion model is fitted, so that a name that
+  ## is not a term is refused at once and not after the fit.
+  nlev <- vapply(c(between, within), function(v)
+    length(ilm_aov_levels(m, v)), 1L)
+  sel <- ilm_aov_select(tab, posthoc, alpha, max_x_order, covariate, nlev)
+
   ## ---- the companion mixed model ------------------------------------------
   fit <- NULL; fit_err <- NULL
   fo <- ilm_aov_formula(dv, between, within, covariate, id)
@@ -274,16 +319,34 @@ ilm_aov_ez <- function(id, dv, data, between = NULL, within = NULL,
         "are usable. With few participants it costs parameters the data may ",
         "not carry.")
 
-  ph <- ilm_aov_posthoc(fit, tab, m, between, within, covariate, posthoc,
-                        alpha, say)
+  ph <- ilm_aov_posthoc(fit, sel, m, between, within, covariate, adjust)
+  if (!is.null(fit)) for (n in sel$notes) say(n)
+  if (length(ph$out))
+    say("pairwise comparisons computed for: ", paste(names(ph$out), collapse = ", "),
+        ". These come from the mixed model, so they use all the data and a ",
+        "single pooled error; they are not the classical stratum-specific ",
+        "error terms. ", ilm_aov_adjust_words(adjust))
+  ## A comparison that could not be made is said so at the call and in the
+  ## notes, naming the term and the error, rather than dropped without a word.
+  ## (Draft wording, for Craig.)
+  for (e in unique(vapply(ph$failed, `[[`, "", "term"))) {
+    f <- Filter(function(z) identical(z$term, e), ph$failed)
+    txt <- paste0("the follow-up for `", e, "` failed: ",
+                  paste0(vapply(f, function(z) paste0(z$where, ": ", z$msg), ""),
+                         collapse = "; "),
+                  ". The ANOVA table is not affected.")
+    notes <- c(notes, txt)
+    warning("ilm_aov_ez(): ", txt, call. = FALSE)
+  }
 
-  structure(list(anova = tab, sphericity = sph, fit = fit, posthoc = ph,
+  structure(list(anova = tab, sphericity = sph, fit = fit, posthoc = ph$out,
                  notes = notes, formula = fo, engine = engine,
                  design = list(id = id, dv = dv, between = between,
                                within = within, covariate = covariate,
                                observed = observed),
                  nsub = m$nsub, dropped = m$dropped, alpha = alpha,
-                 correction = correction),
+                 correction = correction, adjust = adjust,
+                 max_x_order = max_x_order),
             class = "ilm_aov_ez")
 }
 
@@ -323,83 +386,27 @@ ilm_aov_free_call <- function(dv, between, within, covariate, id, data_name = "d
          ilm_bq(id), "), data = ", data_name, ", family = \"gaussian\")")
 }
 
-#' Pairwise follow-ups for the effects that earned them
-#'
-#' An omnibus F with three or more levels says the means are not all equal and
-#' nothing about which differ, so the comparison is where the finding actually
-#' is. Only significant effects are followed, and only those with something to
-#' compare.
-#'
-#' @param fit The companion mixed model, or `NULL`.
-#' @param tab The ANOVA table.
-#' @param m The marshalled data.
-#' @param between,within Factor names.
-#' @param posthoc `"auto"`, `FALSE`, or effect names.
-#' @param alpha Significance threshold.
-#' @param say Note-recording function.
-#' @return A named list of [ilm_contrast()] results.
-#' @keywords internal
-#' @noRd
-ilm_aov_posthoc <- function(fit, tab, m, between, within, covariate, posthoc,
-                            alpha, say) {
-  if (isFALSE(posthoc) || is.null(fit)) return(list())
-  facs <- c(between, within)
-  nlev <- vapply(facs, function(v) {
-    z <- if (v %in% names(m$bdat)) m$bdat[[v]] else m$idata[[v]]
-    length(levels(droplevels(factor(z))))
-  }, integer(1))
-  want <- if (identical(posthoc, "auto")) {
-    sig <- tab$effect[tab$p_value < alpha]
-    Filter(function(e) {
-      parts <- strsplit(e, ":", fixed = TRUE)[[1]]
-      ## a covariate interaction is always worth following: the question is
-      ## which slopes differ, and there is no "number of levels" to qualify on
-      if (any(parts %in% covariate)) return(TRUE)
-      ## otherwise only where there is something to compare -- a two-level
-      ## factor's omnibus test IS the comparison, and repeating it adds nothing
-      any(nlev[parts] >= 3, na.rm = TRUE)
-    }, sig)
-  } else as.character(posthoc)
-
-  out <- list()
-  for (e in want) {
-    parts <- strsplit(e, ":", fixed = TRUE)[[1]]
-    cv <- parts[parts %in% covariate]
-    fp <- parts[parts %in% facs]
-
-    ## ---- a factor by covariate interaction: whose slope, and is it zero? ---
-    if (length(cv) == 1L && length(fp) >= 1L) {
-      r <- tryCatch({
-        tr <- ilm_trends(fit, fp, var = cv)
-        list(trends = tr, contrasts = ilm_contrast(tr))
-      }, error = function(err) NULL)
-      if (!is.null(r)) { out[[e]] <- r; next }
-    }
-    if (!length(fp)) next
-
-    ## ---- a two-way interaction: simple effects, not every cell pair -------
-    ## Comparing all nine cells of a 3x3 gives thirty-six differences, most of
-    ## which cross both factors at once and answer nothing anybody asked. What
-    ## takes an interaction apart is the simple effect: hold one factor, compare
-    ## the other, in both directions.
-    if (length(fp) == 2L) {
-      r <- tryCatch(ilm_aov_simple(fit, fp, m), error = function(err) NULL)
-      if (!is.null(r)) { out[[e]] <- r; next }
-    }
-    r <- tryCatch(ilm_contrast(ilm_emmeans(fit, fp)),
-                  error = function(err) NULL)
-    if (!is.null(r)) out[[e]] <- r
-  }
-  if (length(out))
-    say("pairwise comparisons computed for: ", paste(names(out), collapse = ", "),
-        ". These come from the mixed model, so they use all the data and a ",
-        "single pooled error; they are not the classical stratum-specific ",
-        "error terms.")
-  out
-}
-
+#' @rdname ilm_aov_ez
 #' @export
 print.ilm_aov_ez <- function(x, digits = 3, ...) {
+  ilm_aov_print(x, digits, full = FALSE)
+  invisible(x)
+}
+
+#' @rdname ilm_aov_ez
+#' @export
+summary.ilm_aov_ez <- function(object, digits = 3, ...)
+  structure(list(x = object, digits = digits), class = "summary.ilm_aov_ez")
+
+#' @export
+print.summary.ilm_aov_ez <- function(x, ...) {
+  ilm_aov_print(x$x, x$digits, full = TRUE)
+  invisible(x)
+}
+
+#' @keywords internal
+#' @noRd
+ilm_aov_print <- function(x, digits, full) {
   d <- x$design
   cat("Analysis of Variance\n")
   cat("  ", d$dv, " ~ ", sep = "")
@@ -427,13 +434,18 @@ print.ilm_aov_ez <- function(x, digits = 3, ...) {
     ges = round(t2$ges, 3),
     p = format.pval(t2$p_value, digits = 3, eps = 1e-4),
     ` ` = as.character(sig), check.names = FALSE, stringsAsFactors = FALSE)
-  if (any(t2$correction != "none"))
+  if (any(t2$correction != "none") || full)
     out$corr <- t2$correction
+  if (full) {
+    out$SS <- round(t2$SS, digits); out$SSE <- round(t2$SSE, digits)
+    out$pes <- round(t2$pes, 3)
+  }
   print(out, row.names = FALSE)
   cat("---\nSignif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1\n")
 
   sp <- x$sphericity
-  keep <- names(sp)[vapply(sp, function(z) !is.na(z$W), TRUE)]
+  keep <- if (full) names(sp) else
+    names(sp)[vapply(sp, function(z) !is.na(z$W), TRUE)]
   if (length(keep)) {
     cat("\nSphericity (Mauchly):\n")
     ms <- data.frame(Effect = keep,
@@ -446,7 +458,7 @@ print.ilm_aov_ez <- function(x, digits = 3, ...) {
     print(ms, row.names = FALSE)
   }
   if (length(x$posthoc)) {
-    cat("\nPairwise comparisons:\n")
+    cat("\nFollow-up comparisons:\n")      # (Draft wording, for Craig.)
     for (nm in names(x$posthoc)) {
       cat("\n-- ", nm, " --\n", sep = "")
       print(x$posthoc[[nm]])
@@ -454,8 +466,9 @@ print.ilm_aov_ez <- function(x, digits = 3, ...) {
   }
   if (length(x$notes)) {
     cat("\nNotes:\n")
-    for (n in x$notes) cat("  * ", strwrap(n, width = 76, exdent = 4), "\n",
-                           sep = "")
+    ## one wrapped line per line: the pieces used to be glued into one
+    for (n in x$notes)
+      cat(strwrap(n, width = 76, initial = "  * ", prefix = "    "), sep = "\n")
   }
   invisible(x)
 }
