@@ -68,7 +68,15 @@
 #' @param object A fitted `"ilm_model"` object, or an [ilm_aov_ez()] result,
 #'   whose companion mixed model is used.
 #' @param specs Factor(s) to compute the slope within, as a character vector.
-#' @param var The continuous predictor whose slope is wanted.
+#' @param var The continuous predictor whose slope is wanted. (Draft wording,
+#'   for Craig:) An ordered factor is accepted too, and has trends in place of
+#'   a slope: the orthogonal polynomial contrasts of its means within each
+#'   combination of the levels of `specs`, as [ilm_contrast()] gives them with
+#'   `method = "poly"`. The linear trend is the change per step between
+#'   equally spaced levels, higher trends are on the orthonormal scale, and
+#'   the levels are taken as equally spaced. They are adjusted within each
+#'   block by Holm's method. The result is a list of those contrasts, one per
+#'   block; `delta` is not used.
 #' @param at Named list fixing other predictors, as in [ilm_emmeans()]. The
 #'   slope of `var` is constant across these unless `var` enters non-linearly
 #'   or interacts with them, in which case where you evaluate it matters and
@@ -79,6 +87,9 @@
 #'   the observed range of `var`, which is exact for any linear term and small
 #'   enough elsewhere.
 #' @param level Confidence level.
+#' @param poly_max For an ordered `var`: the highest trend order, `Inf` (all
+#'   k - 1 trends of k levels) or a whole number of 1 or more. The default is 2,
+#'   linear and quadratic, as in [ilm_aov_ez()].
 #' @param df Denominator degrees of freedom for the within-level tests: one of
 #'   `"auto"`, `"satterthwaite"`, `"kenward-roger"`, `"residual"`,
 #'   `"asymptotic"`, or a single number. See [ilm_denom_df()]. `"auto"` gives
@@ -107,7 +118,7 @@
 #' @export
 ilm_trends <- function(object, specs, var, at = NULL,
                        weights = c("equal", "proportional", "cells"),
-                       delta = NULL, level = 0.95, df = "auto") {
+                       delta = NULL, level = 0.95, df = "auto", poly_max = 2) {
   weights <- match.arg(weights)
   object <- ilm_aov_as_fit(object, "slopes")
   if (!inherits(object, "ilm_model"))
@@ -123,6 +134,11 @@ ilm_trends <- function(object, specs, var, at = NULL,
     stop("`var` (", var, ") is not a predictor in the model. The model has: ",
          paste(setdiff(names(mf), names(mf)[1]), collapse = ", "),
          call. = FALSE)
+  ## an ordered factor has trends, not a slope: its means' orthogonal
+  ## polynomial contrasts within each level of `specs`, by ilm_contrast()
+  if (is.ordered(mf[[var]]))
+    return(ilm_trends_ordered(object, as.character(specs), var, at, weights,
+                              level, df, poly_max, mf))
   if (!is.numeric(mf[[var]]))
     stop("`var` (", var, ") is a ", class(mf[[var]])[1], ", and a slope is ",
          "only defined for a continuous predictor. For a factor the ",

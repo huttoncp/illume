@@ -250,6 +250,34 @@ named in either order. `max_x_order` caps the number of factors in the terms
 `"auto"` follows up, `alpha` sets the threshold, and `adjust` picks how each
 block is adjusted: the default, `"holm"`, `"bonferroni"`, `"BH"` or `"none"`.
 
+### An ordered factor is followed up by its trends
+
+<!-- (Draft wording, for Craig.) -->
+If a factor is **ordered** -- `ordered()` in R, as for sessions, doses or
+education levels -- the question is usually not which levels differ but how the
+means change across them. `ilm_aov_ez()` then gives the **trends**: the linear
+and quadratic components of the change, within each level of the other
+factors. The linear trend is the change per step between levels, taken as
+equally spaced; the quadratic is on the orthonormal scale, which has no natural
+unit. `poly_max` sets the highest order (the default is 2) and
+`ordinal_contrasts = "pairs"` goes back to pairwise comparisons.
+
+With an unordered factor as well -- the treatment groups, say -- there are
+three questions, and all three are stored: how the ordered factor changes
+within each group (its trends), whether the groups differ in those trends, and
+how the groups compare at each level of the ordered factor. The print shows the
+first two when the ordered factor varies within participants, as time does, and
+the first and third when it varies between them, as education does.
+`print(a, sets = "all")` shows all three.
+
+```{r}
+d$session <- ordered(d$session, levels = c("pre", "mid", "post"))
+a <- ilm_aov_ez("id", "recall", d, between = "dose", within = "session",
+                posthoc = "dose:session")
+print(a, sets = "all")
+ilm_trends(a, "dose", var = "session")
+```
+
 ### "Significant in one group but not the other" is not an interaction
 
 This is the most common mistake in this part of a paper. If the drug group

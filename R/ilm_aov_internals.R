@@ -59,6 +59,16 @@ ilm_aov_marshal <- function(data, id, dv, between, within, covariate,
   d <- data[, unique(need), drop = FALSE]
   d[[id]] <- factor(d[[id]])
   for (v in c(between, within)) d[[v]] <- factor(d[[v]])
+  ## which factors R marks as ordered, and which of those carry contrasts of
+  ## their own: the follow-ups use polynomial trends for the first, and say so
+  ## for the second
+  ord <- vapply(c(between, within), function(v) is.ordered(d[[v]]), TRUE)
+  custom <- vapply(c(between, within), function(v) {
+    x <- data[[v]]
+    is.ordered(x) && !is.null(attr(x, "contrasts")) &&
+      !isTRUE(all.equal(unname(stats::contrasts(x)),
+                        unname(stats::contr.poly(nlevels(x)))))
+  }, TRUE)
   if (!is.numeric(d[[dv]]))
     stop("`dv` (", dv, ") is a ", class(d[[dv]])[1], ". An ANOVA needs a ",
          "numeric outcome. For a categorical outcome use ilm_model() with the ",
@@ -149,7 +159,8 @@ ilm_aov_marshal <- function(data, id, dv, between, within, covariate,
   } else data.frame(.one = factor("a"))
 
   list(Y = Y, bdat = bdat, idata = idata, dropped = dropped, n_na = n_na,
-       aggregated = aggregated, nsub = nrow(Y), cells = lv)
+       aggregated = aggregated, nsub = nrow(Y), cells = lv, ordered = ord,
+       custom_contrasts = custom)
 }
 
 #' Within-participant contrast matrices, one per within-subject term

@@ -13,7 +13,8 @@ ilm_trends(
   weights = c("equal", "proportional", "cells"),
   delta = NULL,
   level = 0.95,
-  df = "auto"
+  df = "auto",
+  poly_max = 2
 )
 }
 \arguments{
@@ -22,7 +23,15 @@ whose companion mixed model is used.}
 
 \item{specs}{Factor(s) to compute the slope within, as a character vector.}
 
-\item{var}{The continuous predictor whose slope is wanted.}
+\item{var}{The continuous predictor whose slope is wanted. (Draft wording,
+for Craig:) An ordered factor is accepted too, and has trends in place of
+a slope: the orthogonal polynomial contrasts of its means within each
+combination of the levels of \code{specs}, as \code{\link[=ilm_contrast]{ilm_contrast()}} gives them with
+\code{method = "poly"}. The linear trend is the change per step between
+equally spaced levels, higher trends are on the orthonormal scale, and
+the levels are taken as equally spaced. They are adjusted within each
+block by Holm's method. The result is a list of those contrasts, one per
+block; \code{delta} is not used.}
 
 \item{at}{Named list fixing other predictors, as in \code{\link[=ilm_emmeans]{ilm_emmeans()}}. The
 slope of \code{var} is constant across these unless \code{var} enters non-linearly
@@ -47,6 +56,10 @@ terms, and a z test otherwise. A method named for a fit it does
 not apply to stops with the reason. A slope whose Satterthwaite df
 cannot be formed is tested as z, with a warning, and the printed header
 names it and why.}
+
+\item{poly_max}{For an ordered \code{var}: the highest trend order, \code{Inf} (all
+k - 1 trends of k levels) or a whole number of 1 or more. The default is 2,
+linear and quadratic, as in \code{\link[=ilm_aov_ez]{ilm_aov_ez()}}.}
 }
 \value{
 A data frame of class \code{"ilm_emm"}, one row per level of \code{specs},

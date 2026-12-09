@@ -23,6 +23,34 @@
   * `summary()` of an `ilm_aov_ez()` result is new. Its notes, and `print()`'s,
     now print one wrapped line to a line; they used to run together.
 
+* (Draft wording, for Craig.) `ilm_aov_ez()` follows up an ordered factor by
+  its trends. Before, a factor that R marks as ordered was followed up by
+  pairwise comparisons like any other; `ordinal_contrasts = "pairs"` gives
+  that back. The trends are the orthogonal polynomial contrasts of the
+  factor's means across its levels, within each combination of the levels of
+  the other factors of the term. The linear trend is the change per step
+  between equally spaced levels, higher trends are on the orthonormal scale,
+  which has no natural unit, and the levels are taken as equally spaced. A
+  main effect of an ordered factor of three or more levels gets its trends
+  in place of its pairwise comparisons.
+  * An ordered factor with an unordered one also gets the unordered factor's
+    pairwise differences in each trend, and two ordered factors get their
+    trend-by-trend products. Every set is stored; the print shows the sets
+    that suit whether the ordered factor is within or between subjects, and
+    `sets = "all"` (a new argument of `print()` and `summary()`) shows them
+    all.
+  * New `poly_max` (the highest trend order: 2, linear and quadratic, by
+    default; `Inf` gives them all) and `ordinal_contrasts` (`"poly"` or
+    `"pairs"`). A note says when `poly_max` left higher trends out, and when
+    an ordered factor carries contrasts of its own, which the follow-ups do
+    not use. Trends and their differences and products are adjusted within
+    each block by Holm's method unless `adjust` says otherwise.
+  * `ilm_trends()` takes an ordered factor as `var` and gives its trends,
+    through `ilm_contrast(method = "poly")`. `ilm_contrast()` gains
+    `poly_max` and `trend_scale` (`"orthonormal"`, as before, or
+    `"per_step"`) for `method = "poly"`; with neither, its output is as it
+    was.
+
 * `ilm_contrast()` takes `adjust = "holm"` and `adjust = "BH"`. Holm's p-values
   come with Bonferroni's intervals, so that an interval that excludes zero is
   always a comparison Holm's method finds significant; Benjamini and

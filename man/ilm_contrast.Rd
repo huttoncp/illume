@@ -19,6 +19,8 @@ ilm_contrast(object, ...)
   level = 0.95,
   nsim = 20000L,
   seed = 1L,
+  poly_max = Inf,
+  trend_scale = c("orthonormal", "per_step"),
   ...
 )
 }
@@ -41,6 +43,20 @@ the levels are ordered and equally spaced.}
 \item{nsim}{Draws used to find the studentized-maximum critical value.}
 
 \item{seed}{Random seed for that simulation.}
+
+\item{poly_max}{For \code{method = "poly"}: the highest trend order to estimate,
+\code{Inf} (the default: all k - 1 trends of k levels) or a whole number of 1
+or more. The print says when higher orders were left out. (Draft wording,
+for Craig.)}
+
+\item{trend_scale}{For \code{method = "poly"}: \code{"orthonormal"} (the default,
+the columns of \code{\link[stats:contrast]{stats::contr.poly()}}) or \code{"per_step"}. With \code{"per_step"}
+the linear trend is the change per step between equally spaced levels, the
+slope of the means on 1, 2, ..., k, so that two levels give the
+difference of the two means and three give half the difference of the
+ends. Trends of higher order stay orthonormal: they have no natural unit.
+Either way the levels are taken as equally spaced. (Draft wording, for
+Craig.)}
 }
 \value{
 A data frame with \code{contrast}, \code{estimate}, \code{se}, \code{df}, \code{lower},

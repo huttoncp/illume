@@ -89,13 +89,33 @@
 #'   number of 2 or more. A term named in `posthoc` is not capped. When a term
 #'   is over the cap, the lower-order terms it contains are followed up in its
 #'   place.
+#' @param poly_max The highest trend order the follow-ups of an ordered factor
+#'   estimate: `Inf` (all k - 1 trends of k levels) or a whole number of 1 or
+#'   more. The default is 2, the linear and quadratic trends. When it leaves
+#'   higher trends out, a note says so. (Draft wording, for Craig.)
+#' @param ordinal_contrasts `"poly"` (the default) follows up a factor that R
+#'   marks as ordered by its trends, the orthogonal polynomial contrasts of
+#'   its means across its levels, whatever contrasts the factor carries (a
+#'   note says so when it carries others; [ilm_emmeans()] and [ilm_contrast()]
+#'   take any). The linear trend is the change per step between equally
+#'   spaced levels; higher trends are on the orthonormal scale, which has no
+#'   natural unit; the levels are taken as equally spaced. An ordered factor
+#'   crossed with an unordered one gets its trends within each level of the
+#'   unordered factor, the unordered factor's pairwise differences in each of
+#'   those trends, and the unordered factor's pairwise comparisons within each
+#'   level of the ordered one; two ordered factors get their trend-by-trend
+#'   products as well. All are stored. The print shows the first two sets when
+#'   the ordered factor is within subjects and the first and third when it is
+#'   between, and `sets = "all"` shows every set. `"pairs"` treats ordered
+#'   factors as unordered. (Draft wording, for Craig.)
 #' @param adjust How the follow-up p-values are adjusted, within each block of
 #'   comparisons (one combination of the levels of the factors held still):
 #'   `"default"` (the single-step studentized maximum, which is Tukey's method
-#'   on pairwise comparisons), `"holm"`, `"bonferroni"`, `"BH"` or `"none"`; as
-#'   in [ilm_contrast()]. Intervals follow the adjustment where it has one:
-#'   Holm's p-values come with Bonferroni's intervals, and Benjamini and
-#'   Hochberg's with unadjusted ones, as each print says.
+#'   on pairwise comparisons, and Holm's method for trends and for the
+#'   differences and products of trends), `"holm"`, `"bonferroni"`, `"BH"` or
+#'   `"none"`; as in [ilm_contrast()]. Intervals follow the adjustment where
+#'   it has one: Holm's p-values come with Bonferroni's intervals, and
+#'   Benjamini and Hochberg's with unadjusted ones, as each print says.
 #' @param correction Sphericity correction applied to the reported p-value:
 #'   `"auto"` (Greenhouse-Geisser when Mauchly's test rejects), `"GG"`,
 #'   `"HF"`, or `"none"`.
@@ -107,6 +127,9 @@
 #'   partial eta squared, and the sphericity table in full, with the correction
 #'   each effect's reported p-value used.
 #' @param digits Digits shown by `print()` and `summary()`.
+#' @param sets `"default"` (the sets of follow-up comparisons a term's factors
+#'   call for, as `ordinal_contrasts` describes) or `"all"` (every set that was
+#'   stored), for `print()` and `summary()`.
 #' @param ... Not used.
 #' @return An object of class `"ilm_aov_ez"`: `anova` (the table),
 #'   `sphericity`, `fit` (the companion [ilm_model()]), `posthoc`, `notes`,
@@ -136,12 +159,13 @@ ilm_aov_ez <- function(id, dv, data, between = NULL, within = NULL,
                        engine = c("aov", "mixed"), reml = TRUE,
                        fun_aggregate = NULL, posthoc = "auto", alpha = 0.05,
                        correction = c("auto", "GG", "HF", "none"),
-                       max_x_order = Inf,
+                       max_x_order = Inf, poly_max = 2,
+                       ordinal_contrasts = c("poly", "pairs"),
                        adjust = c("default", "holm", "bonferroni", "BH", "none"),
                        verbose = TRUE) {
   engine <- match.arg(engine); correction <- match.arg(correction)
-  adjust <- match.arg(adjust)
-  ilm_aov_check_args(posthoc, alpha, max_x_order)
+  adjust <- match.arg(adjust); ordinal_contrasts <- match.arg(ordinal_contrasts)
+  ilm_aov_check_args(posthoc, alpha, max_x_order, poly_max)
   ## the data as the caller wrote it, so a call named in the narration runs
   ## as written
   data_name <- deparse1(substitute(data))
@@ -319,10 +343,11 @@ ilm_aov_ez <- function(id, dv, data, between = NULL, within = NULL,
         "are usable. With few participants it costs parameters the data may ",
         "not carry.")
 
-  ph <- ilm_aov_posthoc(fit, sel, m, between, within, covariate, adjust)
-  if (!is.null(fit)) for (n in sel$notes) say(n)
+  ph <- ilm_aov_posthoc(fit, sel, m, between, within, covariate, adjust,
+                        poly_max, ordinal_contrasts)
+  if (!is.null(fit)) for (n in c(sel$notes, ph$notes)) say(n)
   if (length(ph$out))
-    say("pairwise comparisons computed for: ", paste(names(ph$out), collapse = ", "),
+    say("follow-up comparisons computed for: ", paste(names(ph$out), collapse = ", "),
         ". These come from the mixed model, so they use all the data and a ",
         "single pooled error; they are not the classical stratum-specific ",
         "error terms. ", ilm_aov_adjust_words(adjust))
@@ -346,7 +371,8 @@ ilm_aov_ez <- function(id, dv, data, between = NULL, within = NULL,
                                observed = observed),
                  nsub = m$nsub, dropped = m$dropped, alpha = alpha,
                  correction = correction, adjust = adjust,
-                 max_x_order = max_x_order),
+                 max_x_order = max_x_order, poly_max = poly_max,
+                 ordinal_contrasts = ordinal_contrasts),
             class = "ilm_aov_ez")
 }
 
@@ -388,25 +414,27 @@ ilm_aov_free_call <- function(dv, between, within, covariate, id, data_name = "d
 
 #' @rdname ilm_aov_ez
 #' @export
-print.ilm_aov_ez <- function(x, digits = 3, ...) {
-  ilm_aov_print(x, digits, full = FALSE)
+print.ilm_aov_ez <- function(x, digits = 3, sets = c("default", "all"), ...) {
+  ilm_aov_print(x, digits, full = FALSE, sets = match.arg(sets))
   invisible(x)
 }
 
 #' @rdname ilm_aov_ez
 #' @export
-summary.ilm_aov_ez <- function(object, digits = 3, ...)
-  structure(list(x = object, digits = digits), class = "summary.ilm_aov_ez")
+summary.ilm_aov_ez <- function(object, digits = 3, sets = c("default", "all"),
+                               ...)
+  structure(list(x = object, digits = digits, sets = match.arg(sets)),
+            class = "summary.ilm_aov_ez")
 
 #' @export
 print.summary.ilm_aov_ez <- function(x, ...) {
-  ilm_aov_print(x$x, x$digits, full = TRUE)
+  ilm_aov_print(x$x, x$digits, full = TRUE, sets = x$sets)
   invisible(x)
 }
 
 #' @keywords internal
 #' @noRd
-ilm_aov_print <- function(x, digits, full) {
+ilm_aov_print <- function(x, digits, full, sets = "default") {
   d <- x$design
   cat("Analysis of Variance\n")
   cat("  ", d$dv, " ~ ", sep = "")
@@ -461,7 +489,9 @@ ilm_aov_print <- function(x, digits, full) {
     cat("\nFollow-up comparisons:\n")      # (Draft wording, for Craig.)
     for (nm in names(x$posthoc)) {
       cat("\n-- ", nm, " --\n", sep = "")
-      print(x$posthoc[[nm]])
+      if (inherits(x$posthoc[[nm]], "ilm_simple_effects"))
+        print(x$posthoc[[nm]], sets = sets)
+      else print(x$posthoc[[nm]])
     }
   }
   if (length(x$notes)) {

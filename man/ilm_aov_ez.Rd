@@ -22,13 +22,15 @@ ilm_aov_ez(
   alpha = 0.05,
   correction = c("auto", "GG", "HF", "none"),
   max_x_order = Inf,
+  poly_max = 2,
+  ordinal_contrasts = c("poly", "pairs"),
   adjust = c("default", "holm", "bonferroni", "BH", "none"),
   verbose = TRUE
 )
 
-\method{print}{ilm_aov_ez}(x, digits = 3, ...)
+\method{print}{ilm_aov_ez}(x, digits = 3, sets = c("default", "all"), ...)
 
-\method{summary}{ilm_aov_ez}(object, digits = 3, ...)
+\method{summary}{ilm_aov_ez}(object, digits = 3, sets = c("default", "all"), ...)
 }
 \arguments{
 \item{id}{Column identifying the participant.}
@@ -88,13 +90,35 @@ number of 2 or more. A term named in \code{posthoc} is not capped. When a term
 is over the cap, the lower-order terms it contains are followed up in its
 place.}
 
+\item{poly_max}{The highest trend order the follow-ups of an ordered factor
+estimate: \code{Inf} (all k - 1 trends of k levels) or a whole number of 1 or
+more. The default is 2, the linear and quadratic trends. When it leaves
+higher trends out, a note says so. (Draft wording, for Craig.)}
+
+\item{ordinal_contrasts}{\code{"poly"} (the default) follows up a factor that R
+marks as ordered by its trends, the orthogonal polynomial contrasts of
+its means across its levels, whatever contrasts the factor carries (a
+note says so when it carries others; \code{\link[=ilm_emmeans]{ilm_emmeans()}} and \code{\link[=ilm_contrast]{ilm_contrast()}}
+take any). The linear trend is the change per step between equally
+spaced levels; higher trends are on the orthonormal scale, which has no
+natural unit; the levels are taken as equally spaced. An ordered factor
+crossed with an unordered one gets its trends within each level of the
+unordered factor, the unordered factor's pairwise differences in each of
+those trends, and the unordered factor's pairwise comparisons within each
+level of the ordered one; two ordered factors get their trend-by-trend
+products as well. All are stored. The print shows the first two sets when
+the ordered factor is within subjects and the first and third when it is
+between, and \code{sets = "all"} shows every set. \code{"pairs"} treats ordered
+factors as unordered. (Draft wording, for Craig.)}
+
 \item{adjust}{How the follow-up p-values are adjusted, within each block of
 comparisons (one combination of the levels of the factors held still):
 \code{"default"} (the single-step studentized maximum, which is Tukey's method
-on pairwise comparisons), \code{"holm"}, \code{"bonferroni"}, \code{"BH"} or \code{"none"}; as
-in \code{\link[=ilm_contrast]{ilm_contrast()}}. Intervals follow the adjustment where it has one:
-Holm's p-values come with Bonferroni's intervals, and Benjamini and
-Hochberg's with unadjusted ones, as each print says.}
+on pairwise comparisons, and Holm's method for trends and for the
+differences and products of trends), \code{"holm"}, \code{"bonferroni"}, \code{"BH"} or
+\code{"none"}; as in \code{\link[=ilm_contrast]{ilm_contrast()}}. Intervals follow the adjustment where
+it has one: Holm's p-values come with Bonferroni's intervals, and
+Benjamini and Hochberg's with unadjusted ones, as each print says.}
 
 \item{verbose}{Narrate the checks.}
 
@@ -106,6 +130,10 @@ partial eta squared, and the sphericity table in full, with the correction
 each effect's reported p-value used.}
 
 \item{digits}{Digits shown by \code{print()} and \code{summary()}.}
+
+\item{sets}{\code{"default"} (the sets of follow-up comparisons a term's factors
+call for, as \code{ordinal_contrasts} describes) or \code{"all"} (every set that was
+stored), for \code{print()} and \code{summary()}.}
 
 \item{...}{Not used.}
 }
