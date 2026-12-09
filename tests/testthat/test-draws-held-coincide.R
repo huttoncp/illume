@@ -40,6 +40,26 @@ test_that("held directions that coincide once restricted still give draws", {
   }
 })
 
+test_that("the held directions' rank is counted against their rows", {
+  span <- illume:::ilm_held_span
+  ## full row rank: returned as it is
+  A <- rbind(c(1, 0, 0, 0), c(0, 1, 1, 0))
+  expect_identical(span(A), list(A = A, lost = 0L))
+  ## two rows that are one direction: one row lost, the direction kept
+  s <- span(rbind(c(1, 2, 0, 0), c(2, 4, 0, 0)))
+  expect_identical(s$lost, 1L)
+  expect_equal(abs(drop(s$A)), c(1, 2, 0, 0) / sqrt(5), tolerance = 1e-12)
+  ## more rows than columns: svd() gives two values, both clear of zero, but
+  ## three rows in two columns have rank two, and their span is the plane
+  s <- span(rbind(c(1, 0), c(0, 1), c(1, 1)))
+  expect_identical(s$lost, 1L)
+  expect_equal(crossprod(s$A), diag(2), tolerance = 1e-12)
+  ## nothing left to condition on
+  s <- span(matrix(0, 2, 3))
+  expect_identical(s$lost, 2L)
+  expect_null(s$A)
+})
+
 test_that("the natural-scale draws and the other givens work on that fit", {
   f <- hc_fit(11)
   expect_no_error(ilm_draws(f, nsim = 50, seed = 3, given = "none", natural = TRUE))

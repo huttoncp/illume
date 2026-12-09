@@ -249,11 +249,10 @@ ilm_draws_setup <- function(object, given, blocks = NULL) {
     ## directions, so when A has lost rank it is replaced by an orthonormal
     ## basis of that span; a set of full rank is used as it is, so every draw
     ## that worked before is unchanged.
-    sv <- svd(A, nu = 0L)
-    ok <- sv$d > 1e-8 * max(sv$d, 0)
-    if (!all(ok)) {
-      n_held <- n_held - sum(!ok)
-      A <- if (any(ok)) t(sv$v[, ok, drop = FALSE]) else NULL
+    hs <- ilm_held_span(A)
+    if (hs$lost > 0L) {
+      n_held <- n_held - hs$lost
+      A <- hs$A
       if (is.null(A)) dirs <- NULL
     }
     if (!is.null(A)) {
@@ -263,6 +262,23 @@ ilm_draws_setup <- function(object, given, blocks = NULL) {
   }
   list(mu = mu, rn = rn, n = n, keep = keep, hold = hold, free = free, ch = ch,
        dirs = dirs, A = A, SA = SA, ASA = ASA, n_held = n_held)
+}
+
+## The rows of A, held directions restricted to the free coordinates, and the
+## number of rows by which they fall short of full row rank. Their rank is the
+## count of singular values above a relative tolerance. It falls short of the
+## number of rows when some values are near zero, and also when there are more
+## rows than columns, since svd() then gives only as many values as columns.
+## When rows are lost, A is replaced by an orthonormal basis of its row space
+## (NULL if that is empty); a set of full row rank comes back as it is.
+#' @keywords internal
+#' @noRd
+ilm_held_span <- function(A, tol = 1e-8) {
+  sv <- svd(A, nu = 0L)
+  ok <- sv$d > tol * max(sv$d, 0)
+  lost <- nrow(A) - sum(ok)
+  if (lost == 0L) return(list(A = A, lost = 0L))
+  list(A = if (any(ok)) t(sv$v[, ok, drop = FALSE]) else NULL, lost = lost)
 }
 
 ## The covariance of some coordinates of the joint distribution ilm_draws()
