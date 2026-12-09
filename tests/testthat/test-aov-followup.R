@@ -374,8 +374,11 @@ test_that("summary() shows what print() shows and more, and the notes print one 
   a <- fu_run(d, c("A", "B"))
   p <- capture.output(print(a))
   s <- capture.output(print(summary(a)))
+  ## (the pes column is a proposal, not yet ruled on: these two lines go with it)
   expect_true(any(grepl("pes", s, fixed = TRUE)))
   expect_false(any(grepl("pes", p, fixed = TRUE)))
+  ## the correction column of the sphericity story is there even if none applied
+  expect_true(any(grepl("corr", s, fixed = TRUE)))
   ## everything print() shows is in summary()
   expect_true(all(p[nzchar(p)][1:3] %in% s))
   ## a note wraps onto lines of its own

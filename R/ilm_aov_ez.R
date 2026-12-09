@@ -137,9 +137,10 @@
 #' @param x,object An `ilm_aov_ez()` result, for `print()` and `summary()`.
 #'   (Draft wording, for Craig:) `print()` shows the table, the sphericity
 #'   tests that could be made, the follow-up comparisons and the notes;
-#'   `summary()` shows the same and, besides, each effect's sums of squares and
-#'   partial eta squared, and the sphericity table in full, with the correction
-#'   each effect's reported p-value used.
+#'   `summary()` shows the same with the sphericity table in full, with the
+#'   correction each effect's reported p-value used. It also shows each
+#'   effect's sums of squares and partial eta squared, which is a proposal
+#'   not yet ruled on.
 #' @param digits Digits shown by `print()` and `summary()`.
 #' @param sets `"default"` (the sets of follow-up comparisons a term's factors
 #'   call for, as `ordinal_contrasts` describes) or `"all"` (every set that was
@@ -463,6 +464,22 @@ print.summary.ilm_aov_ez <- function(x, ...) {
   invisible(x)
 }
 
+## What summary() adds to the table beyond print(): the correction each
+## effect's reported p-value used (always, not only when one was applied), and
+## the sums of squares and partial eta squared.
+## PROPOSED, not yet approved: the sums of squares and partial eta squared. To
+## drop them, delete this function and its one call in ilm_aov_print(), the
+## sentence about them in the help of `x, object`, and the `pes` lines of the
+## summary test.
+#' @keywords internal
+#' @noRd
+ilm_aov_summary_extra <- function(out, t2, digits) {
+  out$corr <- t2$correction
+  out$SS <- round(t2$SS, digits); out$SSE <- round(t2$SSE, digits)
+  out$pes <- round(t2$pes, 3)
+  out
+}
+
 #' @keywords internal
 #' @noRd
 ilm_aov_print <- function(x, digits, full, sets = "default") {
@@ -493,12 +510,9 @@ ilm_aov_print <- function(x, digits, full, sets = "default") {
     ges = round(t2$ges, 3),
     p = format.pval(t2$p_value, digits = 3, eps = 1e-4),
     ` ` = as.character(sig), check.names = FALSE, stringsAsFactors = FALSE)
-  if (any(t2$correction != "none") || full)
+  if (any(t2$correction != "none"))
     out$corr <- t2$correction
-  if (full) {
-    out$SS <- round(t2$SS, digits); out$SSE <- round(t2$SSE, digits)
-    out$pes <- round(t2$pes, 3)
-  }
+  if (full) out <- ilm_aov_summary_extra(out, t2, digits)
   print(out, row.names = FALSE)
   cat("---\nSignif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1\n")
 
