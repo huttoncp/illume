@@ -153,7 +153,9 @@ test_that("follow-ups agree with emmeans on a 2 x 3 mixed design", {
   u <- rnorm(n)
   d$y <- 5 + 0.8 * (d$T == "t2") + 1.8 * (d$T == "t3") * (d$G == "g2") +
     u[as.integer(d$id)] + rnorm(nrow(d))
-  a <- fu_run(d, "G", within = "T")
+  ## the pooled error is the mixed model's, which is what emmeans reports for
+  ## the lmerTest fit below; the participants' own scores give another
+  a <- fu_run(d, "G", within = "T", ws_error = "pooled")
   expect_lt(a$anova$p_value[a$anova$effect == "G:T"], 0.05)
   ph <- a$posthoc[["G:T"]]
   expect_identical(names(ph), c("G within each T", "T within each G"))
@@ -312,20 +314,32 @@ test_that("ilm_contrast() takes Holm and BH, by p.adjust within the call", {
 
 test_that("a follow-up that cannot be made is a warning and a note naming the term and the error", {
   d <- fu_between(f = function(d) 1.2 * fu_s(d$A) * fu_s(d$B))
+  ## from the participants' scores, the default
   testthat::local_mocked_bindings(
-    ilm_emmeans = function(...) stop("the means could not be formed"),
+    ilm_aov_score_contrasts = function(...) stop("the scores could not be formed"),
     .package = "illume")
   expect_warning(a <- fu_run(d, c("A", "B")),
                  "the follow-up for `A:B` failed")
-  expect_warning(fu_run(d, c("A", "B")), "the means could not be formed")
+  expect_warning(fu_run(d, c("A", "B")), "the scores could not be formed")
   ## the table is not affected, and the follow-up is absent, not empty
   expect_s3_class(a, "ilm_aov_ez")
   expect_false("A:B" %in% names(a$posthoc))
   note <- grep("follow-up for `A:B` failed", a$notes, value = TRUE)
   expect_length(note, 1L)
-  expect_match(note, "the means could not be formed", fixed = TRUE)
+  expect_match(note, "the scores could not be formed", fixed = TRUE)
   out <- capture.output(print(a))
   expect_true(any(grepl("follow-up for `A:B` failed", out, fixed = TRUE)))
+})
+
+test_that("a follow-up from the mixed model that cannot be made is reported the same way", {
+  d <- fu_between(f = function(d) 1.2 * fu_s(d$A) * fu_s(d$B))
+  testthat::local_mocked_bindings(
+    ilm_emmeans = function(...) stop("the means could not be formed"),
+    .package = "illume")
+  expect_warning(a <- fu_run(d, c("A", "B"), ws_error = "pooled"),
+                 "the means could not be formed")
+  expect_false("A:B" %in% names(a$posthoc))
+  expect_match(a$notes, "follow-up for `A:B` failed", fixed = TRUE, all = FALSE)
 })
 
 test_that("ilm_emmeans() and ilm_trends() take an ilm_aov_ez() result and agree with its follow-ups", {

@@ -145,33 +145,17 @@ ilm_aov_trend_weights <- function(k, poly_max)
   ilm_contrast_matrix(as.character(seq_len(k)), "poly", NULL, poly_max,
                       "per_step")
 
-## the rows of a trend contrast, by the words for them, not R's .L .Q .C
-#' @keywords internal
-#' @noRd
-ilm_aov_relabel <- function(ct) {
-  ct$contrast <- ilm_aov_trend_word(seq_len(nrow(ct)))
-  ct
-}
-
-## How the follow-ups are adjusted, by kind of comparison: "default" is the
-## studentized maximum (Tukey's method on pairs) for pairwise comparisons, and
-## Holm's for trends and the differences and products of trends.
-#' @keywords internal
-#' @noRd
-ilm_aov_adjusts <- function(adjust)
-  if (identical(adjust, "default")) list(pair = "max_t", trend = "holm") else
-    list(pair = adjust, trend = adjust)
-
 #' Compute a set of blocks
 #'
-#' `make(at)` returns an `ilm_contrast`, or a named list of them, for the
-#' block that holds the factors in `others` at `at`. Each result is stored
-#' under the block's label, with the list's own name added after a comma.
-#' A block that fails is recorded by `try1` and left out.
+#' `make(held)` returns an `ilm_contrast`, or a named list of them, for the
+#' block that holds the factors in `others` at the levels `held` (a named
+#' character vector). Each result is stored under the block's label, with the
+#' list's own name added after a comma. A block that fails is recorded by
+#' `try1` and left out.
 #'
 #' @param others Names of the factors held still; none gives one block, "overall".
 #' @param lev_of Function giving a factor's levels.
-#' @param make Function of the block's `at`.
+#' @param make Function of the block's `held`.
 #' @param try1 Records a failure instead of stopping.
 #' @param term,what The term's label and the comparison's name, for the record.
 #' @return A named list of `ilm_contrast` results.
@@ -200,13 +184,47 @@ ilm_aov_blocks <- function(others, lev_of, make, try1, term, what) {
   grid <- expand.grid(stats::setNames(lapply(others, lev_of), others),
                       stringsAsFactors = FALSE)
   for (i in seq_len(nrow(grid))) {
-    at <- stats::setNames(lapply(others, function(v)
-      factor(grid[[v]][i], levels = lev_of(v))), others)
-    lab <- paste0(others, " = ", vapply(others, function(v)
-      as.character(grid[[v]][i]), ""), collapse = ", ")
-    blocks <- take(blocks, lab, try1(term, paste0(what, ", ", lab), make(at)))
+    held <- stats::setNames(vapply(others, function(v)
+      as.character(grid[[v]][i]), ""), others)
+    lab <- paste0(others, " = ", held, collapse = ", ")
+    blocks <- take(blocks, lab, try1(term, paste0(what, ", ", lab), make(held)))
   }
   blocks
+}
+
+## The comparisons of a factor's levels two at a time, as contrasts: the
+## second level of a pair minus the first, with the factors in `held_W` held
+#' @keywords internal
+#' @noRd
+ilm_aov_pairs_W <- function(f, lev, held_W) {
+  pr <- utils::combn(length(lev), 2L)
+  list(Ws = lapply(seq_len(ncol(pr)), function(p) {
+         w <- numeric(length(lev)); w[pr[1L, p]] <- -1; w[pr[2L, p]] <- 1
+         c(stats::setNames(list(w), f), held_W)
+       }),
+       labels = paste(lev[pr[2L, ]], "-", lev[pr[1L, ]]))
+}
+
+## One factor compared across its levels: pairwise, or by its trends, with the
+## factors in `held_W` held still
+#' @keywords internal
+#' @noRd
+ilm_aov_focal <- function(ev, f, lev, is_ord, poly_max, held_W) {
+  if (!is_ord) {
+    p <- ilm_aov_pairs_W(f, lev, held_W)
+    return(ev(p$Ws, p$labels, "pair"))
+  }
+  tr <- ilm_aov_trend_weights(length(lev), poly_max)
+  ct <- ev(lapply(seq_len(nrow(tr)), function(r)
+             c(stats::setNames(list(tr[r, ]), f), held_W)),
+           ilm_aov_trend_word(seq_len(nrow(tr))), "trend")
+  attr(ct, "trend_scale") <- "per_step"
+  k <- length(lev)
+  if (k - 1L > nrow(tr)) {
+    attr(ct, "poly_omitted") <- k - 1L - nrow(tr)
+    attr(ct, "poly_levels") <- k
+  }
+  ct
 }
 
 #' Follow-ups for the terms that earned them
@@ -219,18 +237,21 @@ ilm_aov_blocks <- function(others, lev_of, make, try1, term, what) {
 #' @param m The marshalled data.
 #' @param between,within,covariate Names.
 #' @param adjust,poly_max,ordinal_contrasts As in [ilm_aov_ez()].
+#' @param scores Take each comparison's error from the participants' own
+#'   scores, not from the companion model.
 #' @return A list: `out`, a named list with one entry per term, `failed`, one
 #'   entry per comparison that could not be made, with its term, where it
 #'   was, and the error, and `notes`, what to say about the trends.
 #' @keywords internal
 #' @noRd
 ilm_aov_posthoc <- function(fit, sel, m, between, within, covariate, adjust,
-                            poly_max = 2, ordinal_contrasts = "poly") {
+                            poly_max = 2, ordinal_contrasts = "poly",
+                            scores = FALSE) {
   out <- list(); failed <- list(); notes <- character(0)
-  if (is.null(fit) || !length(sel$run))
+  if ((is.null(fit) && !scores) || !length(sel$run))
     return(list(out = out, failed = failed, notes = notes))
   facs <- c(between, within)
-  adj <- ilm_aov_adjusts(adjust)
+  lev_of <- function(v) ilm_aov_levels(m, v)
   ord <- if (identical(ordinal_contrasts, "poly"))
     names(m$ordered)[m$ordered] else character(0)
   try1 <- function(term, where, expr)
@@ -239,16 +260,26 @@ ilm_aov_posthoc <- function(fit, sel, m, between, within, covariate, adjust,
                                              msg = conditionMessage(err))
       NULL
     })
+  ## the comparisons are made by one of two ends: the cells' means from the
+  ## companion model, with its pooled error, or the participants' own scores
+  em_all <- NULL
+  ev <- function(Ws, labels, kind) {
+    if (scores)
+      return(ilm_aov_score_contrasts(m, between, within, Ws, labels, adjust, kind))
+    if (is.null(em_all)) em_all <<- ilm_emmeans(fit, facs)
+    ilm_aov_eval_model(em_all, lev_of, facs, Ws, labels, adjust, kind)
+  }
   for (e in sel$run) {
     parts <- strsplit(e, ":", fixed = TRUE)[[1]]
     cv <- parts[parts %in% covariate]
     fp <- parts[parts %in% facs]
 
     ## ---- a factor by covariate interaction: whose slope, and is it zero? ---
-    if (length(cv) == 1L && length(fp) >= 1L) {
+    if (length(cv) == 1L && length(fp) >= 1L && !is.null(fit)) {
       r <- try1(e, "the slopes", {
         tr <- ilm_trends(fit, fp, var = cv)
-        list(trends = tr, contrasts = ilm_contrast(tr, adjust = adj$pair))
+        list(trends = tr,
+             contrasts = ilm_contrast(tr, adjust = ilm_aov_adj(adjust, "pair")))
       })
       if (!is.null(r)) { out[[e]] <- r; next }
     }
@@ -256,13 +287,12 @@ ilm_aov_posthoc <- function(fit, sel, m, between, within, covariate, adjust,
 
     if (length(fp) == 1L) {
       ## ---- a main effect: its trends if ordered, else its pairs ------------
-      r <- if (fp %in% ord && length(ilm_aov_levels(m, fp)) >= 3L)
-        try1(e, "the trends", ilm_aov_relabel(ilm_contrast(
-          ilm_emmeans(fit, fp), method = "poly", adjust = adj$trend,
-          poly_max = poly_max, trend_scale = "per_step")))
+      lev <- lev_of(fp)
+      r <- if (fp %in% ord && length(lev) >= 3L)
+        try1(e, "the trends", ilm_aov_focal(ev, fp, lev, TRUE, poly_max, list()))
       else
         try1(e, "the pairwise comparisons",
-             ilm_contrast(ilm_emmeans(fit, fp), adjust = adj$pair))
+             ilm_aov_focal(ev, fp, lev, FALSE, poly_max, list()))
     } else {
       ## ---- an interaction of factors: simple effects, not every cell pair --
       ## Comparing all nine cells of a 3x3 gives thirty-six differences, most
@@ -270,7 +300,7 @@ ilm_aov_posthoc <- function(fit, sel, m, between, within, covariate, adjust,
       ## What takes an interaction apart is the simple effect: hold the other
       ## factors at one combination of levels, compare the levels of one, and
       ## do that for each factor in turn.
-      r <- ilm_aov_simple(fit, fp, m, within, ord, adj, poly_max, try1, e)
+      r <- ilm_aov_simple(ev, fp, lev_of, within, ord, poly_max, try1, e)
     }
     if (!is.null(r)) out[[e]] <- r
   }
@@ -281,7 +311,7 @@ ilm_aov_posthoc <- function(fit, sel, m, between, within, covariate, adjust,
     !identical(class(z), "list"), TRUE)]
   used <- intersect(unique(unlist(lapply(trended, function(e)
     strsplit(e, ":", fixed = TRUE)[[1]]))), ord)
-  used <- used[vapply(used, function(f) length(ilm_aov_levels(m, f)) >= 2L, TRUE)]
+  used <- used[vapply(used, function(f) length(lev_of(f)) >= 2L, TRUE)]
   if (length(used)) {
     ## (Draft wording, for Craig.)
     notes <- c(notes, paste(
@@ -290,7 +320,7 @@ ilm_aov_posthoc <- function(fit, sel, m, between, within, covariate, adjust,
       "no natural unit. The levels of an ordered factor are taken as equally",
       "spaced."))
     for (f in used) {
-      k <- length(ilm_aov_levels(m, f))
+      k <- length(lev_of(f))
       if (k - 1L > poly_max)
         notes <- c(notes, paste0(
           "`", f, "` has ", k, " levels, so ", k - 1L, " trends; poly_max = ",
@@ -332,12 +362,12 @@ ilm_aov_posthoc <- function(fit, sel, m, between, within, covariate, adjust,
 #' shown unless every pair it involves hides it. The products are shown on
 #' request only.
 #'
-#' @param fit The companion mixed model.
+#' @param ev Function of the contrasts, their labels and their kind that
+#'   evaluates them: see [ilm_aov_posthoc()].
 #' @param fp The term's factor names (two or more).
-#' @param m The marshalled data, for the levels.
+#' @param lev_of Function giving a factor's levels.
 #' @param within Names of the within-subject factors.
 #' @param ord The factors followed up by trends.
-#' @param adj The adjustments by kind, from [ilm_aov_adjusts()].
 #' @param poly_max The highest trend order.
 #' @param try1 Records a comparison that fails instead of stopping.
 #' @param term The term's label, for that record.
@@ -346,8 +376,7 @@ ilm_aov_posthoc <- function(fit, sel, m, between, within, covariate, adjust,
 #'   `NULL` when nothing could be made.
 #' @keywords internal
 #' @noRd
-ilm_aov_simple <- function(fit, fp, m, within, ord, adj, poly_max, try1, term) {
-  lev_of <- function(v) ilm_aov_levels(m, v)
+ilm_aov_simple <- function(ev, fp, lev_of, within, ord, poly_max, try1, term) {
   ord <- intersect(fp, ord)
   unord <- setdiff(fp, ord)
   res <- list()
@@ -359,17 +388,12 @@ ilm_aov_simple <- function(fit, fp, m, within, ord, adj, poly_max, try1, term) {
   ## is within subjects (the trend differences stand in for it then).
   unord_shown <- !length(ord) || any(!ord %in% within)
   for (f in fp) {
-    if (length(lev_of(f)) < 2L) next
+    lf <- lev_of(f)
+    if (length(lf) < 2L) next
     others <- setdiff(fp, f)
     is_ord <- f %in% ord
-    make <- function(at) {
-      em <- ilm_emmeans(fit, f, at = at)
-      if (is_ord)
-        ilm_aov_relabel(ilm_contrast(em, method = "poly", adjust = adj$trend,
-                                     poly_max = poly_max,
-                                     trend_scale = "per_step"))
-      else ilm_contrast(em, adjust = adj$pair)
-    }
+    make <- function(held)
+      ilm_aov_focal(ev, f, lf, is_ord, poly_max, ilm_aov_held_W(held, lev_of))
     blocks <- ilm_aov_blocks(others, lev_of, make, try1, term,
                              paste(f, if (is_ord) "trends" else "pairs"))
     if (length(blocks))
@@ -387,17 +411,16 @@ ilm_aov_simple <- function(fit, fp, m, within, ord, adj, poly_max, try1, term) {
     pr <- utils::combn(length(lg), 2L)
     ## with two levels of each and nothing else held, this is the interaction
     only_interaction <- length(lf) == 2L && length(lg) == 2L && !length(rest)
-    make <- function(at) {
-      em <- ilm_emmeans(fit, c(f, g), at = at)
-      df <- as.data.frame(em)
-      fi <- match(as.character(df[[f]]), lf); gl <- as.character(df[[g]])
-      lapply(stats::setNames(seq_len(nrow(tr)), ilm_aov_trend_word(seq_len(nrow(tr)))),
+    make <- function(held) {
+      hw <- ilm_aov_held_W(held, lev_of)
+      lapply(stats::setNames(seq_len(nrow(tr)),
+                             ilm_aov_trend_word(seq_len(nrow(tr)))),
              function(r) {
-        C <- t(vapply(seq_len(ncol(pr)), function(p)
-          tr[r, fi] * ((gl == lg[pr[2L, p]]) - (gl == lg[pr[1L, p]])),
-          numeric(nrow(df))))
-        rownames(C) <- paste(lg[pr[2L, ]], "-", lg[pr[1L, ]])
-        ct <- ilm_contrast_core(em, C, adj$trend, level = attr(em, "level"))
+        Ws <- lapply(seq_len(ncol(pr)), function(p) {
+          wg <- numeric(length(lg)); wg[pr[1L, p]] <- -1; wg[pr[2L, p]] <- 1
+          c(stats::setNames(list(tr[r, ]), f), stats::setNames(list(wg), g), hw)
+        })
+        ct <- ev(Ws, paste(lg[pr[2L, ]], "-", lg[pr[1L, ]]), "trend")
         if (only_interaction) attr(ct, "interaction") <- TRUE
         ct
       })
@@ -419,17 +442,14 @@ ilm_aov_simple <- function(fit, fp, m, within, ord, adj, poly_max, try1, term) {
     rest <- setdiff(fp, pair)
     t1 <- ilm_aov_trend_weights(length(l1), poly_max)
     t2 <- ilm_aov_trend_weights(length(l2), poly_max)
-    make <- function(at) {
-      em <- ilm_emmeans(fit, pair, at = at)
-      df <- as.data.frame(em)
-      i1 <- match(as.character(df[[f1]]), l1)
-      i2 <- match(as.character(df[[f2]]), l2)
+    make <- function(held) {
+      hw <- ilm_aov_held_W(held, lev_of)
       ij <- expand.grid(r1 = seq_len(nrow(t1)), r2 = seq_len(nrow(t2)))
-      C <- t(vapply(seq_len(nrow(ij)), function(p)
-        t1[ij$r1[p], i1] * t2[ij$r2[p], i2], numeric(nrow(df))))
-      rownames(C) <- paste(ilm_aov_trend_word(ij$r1), "x",
-                           ilm_aov_trend_word(ij$r2))
-      ilm_contrast_core(em, C, adj$trend, level = attr(em, "level"))
+      Ws <- lapply(seq_len(nrow(ij)), function(p)
+        c(stats::setNames(list(t1[ij$r1[p], ]), f1),
+          stats::setNames(list(t2[ij$r2[p], ]), f2), hw))
+      ev(Ws, paste(ilm_aov_trend_word(ij$r1), "x", ilm_aov_trend_word(ij$r2)),
+         "trend")
     }
     blocks <- ilm_aov_blocks(rest, lev_of, make, try1, term,
                              paste(f1, "x", f2, "trends"))
@@ -473,14 +493,23 @@ print.ilm_simple_effects <- function(x, sets = c("default", "all"), ...) {
 ## (Draft wording, for Craig.)
 #' @keywords internal
 #' @noRd
-ilm_aov_adjust_words <- function(adjust) {
+ilm_aov_adjust_words <- function(adjust, scores = FALSE) {
   switch(adjust,
-    default = paste("Within each block of comparisons the p-values and",
-                    "intervals are adjusted by the single-step studentized",
-                    "maximum, which is Tukey's method on pairwise comparisons;",
-                    "trends, and the differences and products of trends, are",
-                    "adjusted by Holm's method, with Bonferroni intervals; a",
-                    "block of one comparison is not adjusted."),
+    default = if (scores)
+      paste("Within each block of comparisons, pairwise comparisons between",
+            "participants share one error and are adjusted by the single-step",
+            "studentized maximum, which is Tukey's method; comparisons within",
+            "participants, trends, and the differences and products of trends",
+            "each have an error of their own and are adjusted by Holm's",
+            "method, with Bonferroni intervals. A block of one comparison is",
+            "not adjusted.")
+    else
+      paste("Within each block of comparisons the p-values and intervals are",
+            "adjusted by the single-step studentized maximum, which is",
+            "Tukey's method on pairwise comparisons; trends, and the",
+            "differences and products of trends, are adjusted by Holm's",
+            "method, with Bonferroni intervals; a block of one comparison is",
+            "not adjusted."),
     holm = paste("Within each block of comparisons the p-values are adjusted",
                  "by Holm's method, and the intervals are Bonferroni's."),
     bonferroni = paste("Within each block of comparisons the p-values and",
@@ -491,11 +520,28 @@ ilm_aov_adjust_words <- function(adjust) {
     none = "The follow-up p-values and intervals are not adjusted.")
 }
 
+## Where the follow-ups' error came from, in a sentence for the notes.
+## (Draft wording, for Craig.)
+#' @keywords internal
+#' @noRd
+ilm_aov_error_words <- function(scores, why = NULL) {
+  if (scores)
+    paste("Each comparison's error comes from the participants' own scores",
+          "for it, with their variance pooled across the between-participants",
+          "groups, on N - g df; it assumes nothing about the covariance of",
+          "the within-participants cells. ws_error = \"pooled\" uses the",
+          "mixed model's single pooled error instead.")
+  else
+    paste0("These come from the mixed model, so they use all the data and a ",
+           "single pooled error; they are not the classical stratum-specific ",
+           "error terms.", if (!is.null(why)) paste0(" ", why))
+}
+
 #' The trends of an ordered factor, within each block of `specs`
 #'
-#' What [ilm_trends()] gives for an ordered `var`: [ilm_contrast()]'s
-#' polynomial contrasts of `var`'s means, by the same code the follow-ups of
-#' [ilm_aov_ez()] use, so the two agree.
+#' What [ilm_trends()] gives for an ordered `var`: the polynomial contrasts of
+#' `var`'s means, by the same code the follow-ups of [ilm_aov_ez()] use, so the
+#' two agree. The error is the model's.
 #'
 #' @param object A fitted [ilm_model()].
 #' @param specs Names of factors the trends are taken within.
@@ -523,12 +569,14 @@ ilm_trends_ordered <- function(object, specs, var, at, weights, level, df,
     stop("`specs` must be factors for the trends of an ordered factor, and ",
          paste0("`", num, "`", collapse = ", "), " is not", call. = FALSE)
   lev_of <- function(v) levels(droplevels(factor(mf[[v]])))
-  make <- function(at_b)
-    ilm_aov_relabel(ilm_contrast(
-      ilm_emmeans(object, var, at = c(at, at_b), weights = weights,
-                  level = level, df = df),
-      method = "poly", adjust = "holm", poly_max = poly_max,
-      trend_scale = "per_step", level = level))
+  facs <- c(var, specs)
+  em <- ilm_emmeans(object, facs, at = at, weights = weights, level = level,
+                    df = df)
+  ev <- function(Ws, labels, kind)
+    ilm_aov_eval_model(em, lev_of, facs, Ws, labels, "holm", kind)
+  make <- function(held)
+    ilm_aov_focal(ev, var, lev_of(var), TRUE, poly_max,
+                  ilm_aov_held_W(held, lev_of))
   blocks <- ilm_aov_blocks(specs, lev_of, make, function(term, where, expr) expr,
                            var, "trends")
   nm <- paste0(var, " trends", if (length(specs))

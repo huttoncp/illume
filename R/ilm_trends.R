@@ -297,6 +297,11 @@ ilm_trend_df <- function(object, L, df, what = "slope")
 #' @keywords internal
 #' @noRd
 ilm_df_words <- function(method, fallback = NULL, what = "row") {
+  ## (Draft wording, for Craig.) The follow-ups of ilm_aov_ez() that take
+  ## their error from the participants' own scores
+  if (identical(method, "scores"))
+    return(paste("t tests on N - g df; each comparison's error is the pooled",
+                 "variance of the participants' own scores for it"))
   base <- if (identical(method, "asymptotic")) "z tests" else
     paste0("t tests on ", method, " df")
   if (is.null(fallback)) return(base)

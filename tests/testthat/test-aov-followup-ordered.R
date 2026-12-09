@@ -265,18 +265,25 @@ test_that("custom contrasts on an ordered factor are not used, and a note says s
 test_that("ilm_trends() on an ordered factor, and on an ilm_aov_ez() result, agree with posthoc", {
   d <- fo_mixed(seed = 9)
   a <- fo_run(d, "grp", "time", posthoc = "grp:time")
+  ap <- fo_run(d, "grp", "time", posthoc = "grp:time", ws_error = "pooled")
   ph <- a$posthoc[["grp:time"]][["time trends within each grp"]]
+  php <- ap$posthoc[["grp:time"]][["time trends within each grp"]]
   tr <- ilm_trends(a, "grp", var = "time")
   expect_s3_class(tr, "ilm_simple_effects")
   expect_identical(names(tr), "time trends within each grp")
   for (g in c("g1", "g2")) {
     k <- paste0("grp = ", g)
-    expect_equal(tr[[1]][[k]]$estimate, ph[[k]]$estimate, tolerance = 1e-12)
-    expect_equal(tr[[1]][[k]]$se, ph[[k]]$se, tolerance = 1e-12)
+    ## the estimates are the same whichever error: the cells' means
+    expect_equal(tr[[1]][[k]]$estimate, ph[[k]]$estimate, tolerance = 1e-8)
+    ## the standard errors are the model's, which are the follow-ups' only
+    ## when the pooled error is asked for
+    expect_equal(tr[[1]][[k]]$se, php[[k]]$se, tolerance = 1e-12)
+    expect_equal(tr[[1]][[k]]$estimate, php[[k]]$estimate, tolerance = 1e-12)
+    expect_false(isTRUE(all.equal(tr[[1]][[k]]$se, ph[[k]]$se, tolerance = 1e-6)))
   }
   ## the same from the fit, and the same estimates as the cell means say
   tr2 <- ilm_trends(a$fit, "grp", var = "time")
-  expect_equal(tr2[[1]][["grp = g1"]]$estimate, ph[["grp = g1"]]$estimate,
+  expect_equal(tr2[[1]][["grp = g1"]]$estimate, php[["grp = g1"]]$estimate,
                tolerance = 1e-12)
   ## poly_max applies; a factor that is not ordered keeps its message
   t1 <- ilm_trends(a, "grp", var = "time", poly_max = 1)

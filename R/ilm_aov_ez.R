@@ -108,11 +108,25 @@
 #'   the ordered factor is within subjects and the first and third when it is
 #'   between, and `sets = "all"` shows every set. `"pairs"` treats ordered
 #'   factors as unordered. (Draft wording, for Craig.)
+#' @param ws_error The error of the follow-up comparisons. `"contrast"` (the
+#'   default) takes each comparison's error from the participants' own scores
+#'   for it -- a person's trend score, difference score or mean -- with the
+#'   variance pooled across the between-participants groups, on N - g df
+#'   (N participants, g groups). It assumes nothing about the covariance of the
+#'   within-participants cells, so it needs no sphericity correction.
+#'   `"pooled"` uses the companion mixed model's single pooled error instead
+#'   (compound symmetry, Satterthwaite's df). With `engine = "mixed"`, or with
+#'   a covariate in the design, which a participant's score does not adjust
+#'   for, the follow-ups come from the mixed model, and a note says so. The
+#'   follow-ups' estimates are the same either way; their standard errors,
+#'   df and p-values are not. (Draft wording, for Craig.)
 #' @param adjust How the follow-up p-values are adjusted, within each block of
 #'   comparisons (one combination of the levels of the factors held still):
 #'   `"default"` (the single-step studentized maximum, which is Tukey's method
-#'   on pairwise comparisons, and Holm's method for trends and for the
-#'   differences and products of trends), `"holm"`, `"bonferroni"`, `"BH"` or
+#'   on pairwise comparisons that share one error, and Holm's method for
+#'   trends, for the differences and products of trends, and for pairwise
+#'   comparisons that each have an error of their own, as those within
+#'   participants do under `ws_error = "contrast"`), `"holm"`, `"bonferroni"`, `"BH"` or
 #'   `"none"`; as in [ilm_contrast()]. Intervals follow the adjustment where
 #'   it has one: Holm's p-values come with Bonferroni's intervals, and
 #'   Benjamini and Hochberg's with unadjusted ones, as each print says.
@@ -161,10 +175,13 @@ ilm_aov_ez <- function(id, dv, data, between = NULL, within = NULL,
                        correction = c("auto", "GG", "HF", "none"),
                        max_x_order = Inf, poly_max = 2,
                        ordinal_contrasts = c("poly", "pairs"),
+                       ws_error = c("contrast", "pooled"),
                        adjust = c("default", "holm", "bonferroni", "BH", "none"),
                        verbose = TRUE) {
+  ws_given <- !missing(ws_error)
   engine <- match.arg(engine); correction <- match.arg(correction)
   adjust <- match.arg(adjust); ordinal_contrasts <- match.arg(ordinal_contrasts)
+  ws_error <- match.arg(ws_error)
   ilm_aov_check_args(posthoc, alpha, max_x_order, poly_max)
   ## the data as the caller wrote it, so a call named in the narration runs
   ## as written
@@ -343,14 +360,28 @@ ilm_aov_ez <- function(id, dv, data, between = NULL, within = NULL,
         "are usable. With few participants it costs parameters the data may ",
         "not carry.")
 
+  ## The follow-ups' error is each comparison's own, from the participants'
+  ## scores for it, unless the pooled error is asked for, the mixed model is
+  ## the primary analysis, or a covariate is in the design, which a score does
+  ## not adjust for.
+  scores <- identical(engine, "aov") && identical(ws_error, "contrast") &&
+    !length(covariate)
   ph <- ilm_aov_posthoc(fit, sel, m, between, within, covariate, adjust,
-                        poly_max, ordinal_contrasts)
-  if (!is.null(fit)) for (n in c(sel$notes, ph$notes)) say(n)
+                        poly_max, ordinal_contrasts, scores)
+  ## (Draft wording, for Craig.)
+  if (identical(engine, "mixed") && ws_given)
+    say("`ws_error` does not apply with engine = \"mixed\": the follow-ups ",
+        "come from the mixed model, with its error.")
+  if (!is.null(fit) || scores) for (n in c(sel$notes, ph$notes)) say(n)
   if (length(ph$out))
     say("follow-up comparisons computed for: ", paste(names(ph$out), collapse = ", "),
-        ". These come from the mixed model, so they use all the data and a ",
-        "single pooled error; they are not the classical stratum-specific ",
-        "error terms. ", ilm_aov_adjust_words(adjust))
+        ". ",
+        ilm_aov_error_words(scores, if (length(covariate) && identical(engine, "aov") &&
+                                        identical(ws_error, "contrast"))
+          paste("A covariate is in the design and a participant's own score",
+                "does not adjust for it, so the follow-ups come from the mixed",
+                "model.")),
+        " ", ilm_aov_adjust_words(adjust, scores))
   ## A comparison that could not be made is said so at the call and in the
   ## notes, naming the term and the error, rather than dropped without a word.
   ## (Draft wording, for Craig.)
@@ -372,7 +403,7 @@ ilm_aov_ez <- function(id, dv, data, between = NULL, within = NULL,
                  nsub = m$nsub, dropped = m$dropped, alpha = alpha,
                  correction = correction, adjust = adjust,
                  max_x_order = max_x_order, poly_max = poly_max,
-                 ordinal_contrasts = ordinal_contrasts),
+                 ordinal_contrasts = ordinal_contrasts, ws_error = ws_error),
             class = "ilm_aov_ez")
 }
 

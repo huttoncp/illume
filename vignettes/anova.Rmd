@@ -218,6 +218,16 @@ a$posthoc[["dose:session"]]
      high - low    3.784 0.724  2.0828 5.485 0.00000
 ```
 
+<!-- (Draft wording, for Craig.) -->
+The numbers above were made with `ws_error = "pooled"`, the mixed model's single
+error, which is why every standard error is the same. By default each
+comparison takes its own error from the participants' own scores for it, so a
+comparison within participants -- a difference between sessions, a trend --
+does not assume the sessions have equal variances and correlations, and the
+standard errors differ from one comparison to the next. Pairwise comparisons
+between participants share one error and are adjusted by Tukey's method; those
+within participants, and trends, by Holm's.
+
 Read down the sessions and the finding writes itself: at **pre** the groups are
 indistinguishable, which is what randomisation should give you; by **mid** the
 high dose has separated from placebo; by **post** the separation is large and

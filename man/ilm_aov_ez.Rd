@@ -24,6 +24,7 @@ ilm_aov_ez(
   max_x_order = Inf,
   poly_max = 2,
   ordinal_contrasts = c("poly", "pairs"),
+  ws_error = c("contrast", "pooled"),
   adjust = c("default", "holm", "bonferroni", "BH", "none"),
   verbose = TRUE
 )
@@ -111,11 +112,26 @@ the ordered factor is within subjects and the first and third when it is
 between, and \code{sets = "all"} shows every set. \code{"pairs"} treats ordered
 factors as unordered. (Draft wording, for Craig.)}
 
+\item{ws_error}{The error of the follow-up comparisons. \code{"contrast"} (the
+default) takes each comparison's error from the participants' own scores
+for it -- a person's trend score, difference score or mean -- with the
+variance pooled across the between-participants groups, on N - g df
+(N participants, g groups). It assumes nothing about the covariance of the
+within-participants cells, so it needs no sphericity correction.
+\code{"pooled"} uses the companion mixed model's single pooled error instead
+(compound symmetry, Satterthwaite's df). With \code{engine = "mixed"}, or with
+a covariate in the design, which a participant's score does not adjust
+for, the follow-ups come from the mixed model, and a note says so. The
+follow-ups' estimates are the same either way; their standard errors,
+df and p-values are not. (Draft wording, for Craig.)}
+
 \item{adjust}{How the follow-up p-values are adjusted, within each block of
 comparisons (one combination of the levels of the factors held still):
 \code{"default"} (the single-step studentized maximum, which is Tukey's method
-on pairwise comparisons, and Holm's method for trends and for the
-differences and products of trends), \code{"holm"}, \code{"bonferroni"}, \code{"BH"} or
+on pairwise comparisons that share one error, and Holm's method for
+trends, for the differences and products of trends, and for pairwise
+comparisons that each have an error of their own, as those within
+participants do under \code{ws_error = "contrast"}), \code{"holm"}, \code{"bonferroni"}, \code{"BH"} or
 \code{"none"}; as in \code{\link[=ilm_contrast]{ilm_contrast()}}. Intervals follow the adjustment where
 it has one: Holm's p-values come with Bonferroni's intervals, and
 Benjamini and Hochberg's with unadjusted ones, as each print says.}

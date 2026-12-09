@@ -184,7 +184,10 @@ ilm_emm_avg <- function(mm, g, specs, w) {
 #' @param object A fitted [ilm_model()], or an [ilm_aov_ez()] result, whose
 #'   companion mixed model is used. (Draft wording, for Craig:) The means then
 #'   come from that model's single pooled error, not from the classical
-#'   stratum-specific error terms of the ANOVA table.
+#'   stratum-specific error terms of the ANOVA table. The follow-ups of
+#'   [ilm_aov_ez()] take their error from the participants' own scores unless
+#'   `ws_error = "pooled"`, so their standard errors match these only then;
+#'   the estimates always match.
 #' @param specs Variables to keep, as a character vector. Everything else is
 #'   averaged over or held at its mean.
 #' @param at Named list fixing particular values, for instance
@@ -721,11 +724,29 @@ ilm_contrast_core <- function(object, C, adjust, level = 0.95, nsim = 20000L,
     est0 <- as.numeric(attr(object, "L") %*% stats::coef(attr(object, "object")))
   est <- as.numeric(C %*% est0)
   Vc <- C %*% Vem %*% t(C)
-  se <- sqrt(pmax(diag(Vc), 0))
-  m <- length(est)
   fit <- attr(object, "object")
   ddf <- ilm_contrast_df(object, fit, C)
-  df <- as.numeric(ddf)
+  ilm_contrast_finish(rownames(C), est, Vc, as.numeric(ddf), adjust, level,
+                      nsim, seed, type = attr(object, "type"),
+                      family = attr(object, "family"),
+                      weights = attr(object, "weights"),
+                      df_method = attr(ddf, "method"),
+                      df_fallback = attr(ddf, "fallback"))
+}
+
+## From the estimates of a set of contrasts, their covariance and their df:
+## the tests, the adjustment and the intervals. Shared by the contrasts of
+## marginal means and by the follow-ups of ilm_aov_ez() that take their error
+## from the participants' own scores.
+#' @keywords internal
+#' @noRd
+ilm_contrast_finish <- function(labels, est, Vc, df, adjust, level = 0.95,
+                                nsim = 20000L, seed = 1L, type = NULL,
+                                family = NULL, weights = NULL,
+                                df_method = NULL, df_fallback = NULL) {
+  ilm_rng_restore(seed)
+  se <- sqrt(pmax(diag(Vc), 0))
+  m <- length(est)
   if (m == 1L) adjust <- "none"
 
   tstat <- ifelse(se > 0, est / se, 0)
@@ -773,16 +794,15 @@ ilm_contrast_core <- function(object, C, adjust, level = 0.95, nsim = 20000L,
   interval <- switch(adjust, max_t = "joint", bonferroni = "bonferroni",
                      holm = "bonferroni", "unadjusted")
 
-  out <- data.frame(contrast = rownames(C), estimate = est, se = se, df = df,
+  out <- data.frame(contrast = labels, estimate = est, se = se, df = df,
                     lower = est - crit * se, upper = est + crit * se,
                     p_value = praw, p_adj = padj, adjust = adjust,
                     n_contrasts = m, stringsAsFactors = FALSE)
   rownames(out) <- NULL
   structure(out, class = c("ilm_contrast", "data.frame"),
-            level = level, interval = interval, type = attr(object, "type"),
-            family = attr(object, "family"), weights = attr(object, "weights"),
-            df_method = attr(ddf, "method"),
-            df_fallback = attr(ddf, "fallback"))
+            level = level, interval = interval, type = type,
+            family = family, weights = weights, df_method = df_method,
+            df_fallback = df_fallback)
 }
 
 ## The df of each contrast, by the method the means or slopes were tested

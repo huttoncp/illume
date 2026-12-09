@@ -51,6 +51,29 @@
     `"per_step"`) for `method = "poly"`; with neither, its output is as it
     was.
 
+* (Draft wording, for Craig.) The follow-ups of `ilm_aov_ez()` now take each
+  comparison's error from the participants' own scores for it. Before, every
+  follow-up used the companion mixed model's single pooled error, which
+  assumes the within-participants cells have equal variances and equal
+  covariances. Now a comparison within participants, such as a trend or the
+  difference between two times, is a t test on each person's score for it,
+  with the variance pooled across the between-participants groups, on N - g
+  degrees of freedom; a comparison between participants is made the same way
+  on each person's mean, or on their score at one level of a within factor.
+  The estimates do not change. The standard errors, df and p-values do, most
+  where the within-participants variances or correlations differ.
+  `ws_error = "pooled"` gives the old error back. With `engine = "mixed"`, or
+  with a covariate in the design, which a score does not adjust for, the
+  follow-ups still come from the mixed model, and a note says so.
+  * Comparisons within participants now each have an error of their own, so
+    their default adjustment is Holm's method, where it was Tukey's method on
+    a pooled error. Pairwise comparisons between participants still share
+    one error and are adjusted by the studentized maximum, which is Tukey's
+    method.
+  * `ilm_emmeans()` and `ilm_trends()` on an `ilm_aov_ez()` result use the
+    mixed model's error, so their standard errors match the follow-ups' only
+    under `ws_error = "pooled"`. The estimates always match.
+
 * `ilm_contrast()` takes `adjust = "holm"` and `adjust = "BH"`. Holm's p-values
   come with Bonferroni's intervals, so that an interval that excludes zero is
   always a comparison Holm's method finds significant; Benjamini and
