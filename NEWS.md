@@ -1,4 +1,4 @@
-# illume 0.0.8.9003
+# illume 0.0.8.9004
 
 * (Draft wording, for Craig.) `ilm_aov_ez()` follows up every significant
   interaction, however few levels its factors have. Before, a term none of
@@ -81,6 +81,8 @@
   adjustment has no simultaneous interval. The print says which. `ilm_emmeans()`
   and `ilm_trends()` also accept an `ilm_aov_ez()` result, and use its
   companion mixed model.
+
+# illume 0.0.8.9003
 
 * `ilm_data()` is now exported, and `ilm_is_reml()` is new. `ilm_data(fit)`
   returns the rows a fit was made from, with the variables that transformed

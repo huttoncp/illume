@@ -1,7 +1,7 @@
 Package: illume
 Type: Package
 Title: A Unified Engine for Frequentist Inference
-Version: 0.0.8.9003
+Version: 0.0.8.9004
 Authors@R: c(person(given = "Craig", family = "Hutton",
                   role = c("aut", "cre"),
                   email = "craig.hutton@gmail.com"),
