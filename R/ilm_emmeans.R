@@ -877,9 +877,10 @@ ilm_contrast_notes <- function(x, brief = FALSE) {
                          "a false-discovery-rate\n  adjustment has no simultaneous interval."))
   ## the scale of a trend, where there is one
   if (identical(attr(x, "trend_scale"), "per_step"))
-    out <- c(out, paste0("  .L is the change per step between equally spaced levels; higher ",
-                         "orders are on the\n  orthonormal scale, which has no natural unit. ",
-                         "The levels are taken as equally spaced."))
+    out <- c(out, paste0("  The linear trend is the change per step between equally spaced ",
+                         "levels; higher orders are on the\n  orthonormal scale, ",
+                         "which has no natural unit. The levels are taken as ",
+                         "equally spaced."))
   if (isTRUE(attr(x, "poly_omitted") > 0L))
     out <- c(out, paste0("  The factor has ", attr(x, "poly_levels"), " levels, so ",
                          attr(x, "poly_levels") - 1L, " trends; the highest ",

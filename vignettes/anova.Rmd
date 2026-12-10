@@ -185,6 +185,29 @@ its follow-up is each factor's comparison at each level of the other.)
 For a **main effect**, it is the pairwise comparisons. For an **interaction**,
 it is something more useful.
 
+The examples in this section run on a small simulated study that is made here,
+so every output below is the one you get when you run it. Thirty-six people,
+twelve to each dose, are measured at three sessions, and the high dose pulls
+ahead as the sessions go on.
+
+```{r followup-data, eval = TRUE}
+set.seed(2024)
+n <- 36
+fu <- expand.grid(id = factor(seq_len(n)),
+                  session = factor(c("pre", "mid", "post"),
+                                   levels = c("pre", "mid", "post")))
+fu$dose <- factor(rep(c("placebo", "low", "high"), each = n / 3),
+                  levels = c("placebo", "low", "high"))[as.integer(fu$id)]
+effect <- c(placebo = 0, low = 0.8, high = 2.6)
+step <- c(pre = 0, mid = 1, post = 2)
+fu$recall <- 50 + effect[as.character(fu$dose)] * step[as.character(fu$session)] +
+  rnorm(n, sd = 2)[as.integer(fu$id)] + rnorm(nrow(fu), sd = 1.2)
+
+a <- ilm_aov_ez("id", "recall", fu, between = "dose", within = "session",
+                verbose = FALSE)
+a$anova[c("effect", "num_df", "den_df", "F_value", "p_value")]
+```
+
 ### Interactions get simple effects, not every cell
 
 A 3 × 3 interaction has nine cells and thirty-six possible pairs. Most of those
@@ -192,50 +215,44 @@ pairs change both factors at once, and answer nothing you asked.
 
 What takes an interaction apart is the **simple effect**: hold one factor still,
 compare the other. In both directions, because they are different questions.
+The follow-ups of a term are stored under its name, one set for each direction:
 
-```{r}
-a$posthoc[["dose:session"]]
+```{r followup-simple, eval = TRUE}
+simple <- a$posthoc[["dose:session"]]
+names(simple)
+simple[["dose within each session"]][["session = mid"]]
 ```
 
+Each session is a *block*, with its own family of comparisons, and the same is
+true of each dose in the other direction. All three sessions at a glance:
+
+```{r followup-glance, eval = TRUE}
+blocks <- simple[["dose within each session"]]
+do.call(rbind, lapply(names(blocks), function(b)
+  data.frame(block = b, as.data.frame(blocks[[b]])[c("contrast", "estimate", "se", "p_adj")])))
 ```
-  ~ dose within each session ~
-    [session = pre]
-       contrast estimate    se  lower upper  p_adj
-  low - placebo  -0.6298 0.724 -2.330 1.071 0.6625
- high - placebo  -0.3525 0.724 -2.053 1.348 0.8810
-     high - low   0.2773 0.724 -1.423 1.978 0.9220
-
-    [session = mid]
-       contrast estimate    se   lower upper   p_adj
-  low - placebo   0.5744 0.724 -1.1268 2.276 0.71235
- high - placebo   2.6469 0.724  0.9457 4.348 0.00045
-     high - low   2.0725 0.724  0.3714 3.774 0.01115
-
-    [session = post]
-       contrast estimate    se   lower upper   p_adj
-  low - placebo    1.598 0.724 -0.1028 3.299 0.07065
- high - placebo    5.382 0.724  3.6810 7.083 0.00000
-     high - low    3.784 0.724  2.0828 5.485 0.00000
-```
-
-<!-- (Draft wording, for Craig.) -->
-The numbers above were made with `ws_error = "pooled"`, the mixed model's single
-error, which is why every standard error is the same. By default each
-comparison takes its own error from the participants' own scores for it, so a
-comparison within participants -- a difference between sessions, a trend --
-does not assume the sessions have equal variances and correlations, and the
-standard errors differ from one comparison to the next. Pairwise comparisons
-between participants share one error and are adjusted by Tukey's method; those
-within participants, and trends, by Holm's.
 
 Read down the sessions and the finding writes itself: at **pre** the groups are
 indistinguishable, which is what randomisation should give you; by **mid** the
-high dose has separated from placebo; by **post** the separation is large and
-the doses are ordered. That is a dose-response emerging over time, and it is
-what the interaction was pointing at.
+high dose is ahead of the other two, though the adjusted p-values are still
+above 0.05; by **post** it is clearly ahead of both, and the low dose is still
+indistinguishable from placebo. That is a dose-response emerging over time, and
+it is what the interaction was pointing at.
 
-The other direction -- how each dose group changes across sessions -- is in the
-same object, below.
+The other direction -- how each dose group changes across sessions -- is the
+set `simple[["session within each dose"]]`.
+
+<!-- (Draft wording, for Craig.) -->
+Each comparison takes its own error from the participants' own scores for it. A
+comparison within participants -- a difference between two sessions, a trend --
+is a t test on each person's score for it, with the variance pooled across the
+dose groups, so it does not assume the sessions have equal variances and
+correlations, and its standard error differs from one comparison to the next.
+A comparison between participants is made the same way on each person's mean,
+or on their score at one session. Pairwise comparisons between participants
+share one error and are adjusted by Tukey's method; those within participants,
+and trends, by Holm's. `ws_error = "pooled"` uses the mixed model's single error
+instead, which gives every comparison the same standard error.
 
 ### Two levels, three-way terms, and what `"auto"` leaves out
 
@@ -248,11 +265,15 @@ multiple comparisons is made within a block.
 
 When a term and a term that contains it are both significant -- A and A:B, or
 A:B and A:B:C -- `"auto"` follows up the higher one only, and a note says which
-it left out. Name the other one to get it as well:
+it left out. Name the other one to get it as well. Here session and the
+interaction are both significant, so the notes say that session was left out,
+and naming it brings its comparisons back:
 
-```{r}
-a <- ilm_aov_ez("id", "recall", d, between = "dose", within = "session",
-                posthoc = c("dose:session", "dose"))
+```{r followup-named, eval = TRUE}
+a$notes[grepl("is significant too", a$notes)]
+named <- ilm_aov_ez("id", "recall", fu, between = "dose", within = "session",
+                    posthoc = c("dose:session", "session"), verbose = FALSE)
+names(named$posthoc)
 ```
 
 A name runs whether or not the term is significant, and the factors can be
@@ -280,12 +301,25 @@ first two when the ordered factor varies within participants, as time does, and
 the first and third when it varies between them, as education does.
 `print(a, sets = "all")` shows all three.
 
-```{r}
-d$session <- ordered(d$session, levels = c("pre", "mid", "post"))
-a <- ilm_aov_ez("id", "recall", d, between = "dose", within = "session",
-                posthoc = "dose:session")
-print(a, sets = "all")
-ilm_trends(a, "dose", var = "session")
+```{r followup-ordered, eval = TRUE}
+fu$session <- ordered(fu$session, levels = c("pre", "mid", "post"))
+ordered_a <- ilm_aov_ez("id", "recall", fu, between = "dose", within = "session",
+                        posthoc = "dose:session", verbose = FALSE)
+trends <- ordered_a$posthoc[["dose:session"]]
+names(trends)
+trend_blocks <- trends[["session trends within each dose"]]
+do.call(rbind, lapply(names(trend_blocks), function(b)
+  data.frame(block = b, as.data.frame(trend_blocks[[b]])[c("contrast", "estimate", "se", "p_adj")])))
+```
+
+The first set is the trends within each dose; the second, whether the doses
+differ in them. `ilm_trends()` gives the same trend estimates from the result of
+`ilm_aov_ez()`, or from a model, for an ordered factor. It uses the mixed
+model's single error, so its standard errors differ a little from the
+follow-ups', which take each trend's error from the participants' own scores:
+
+```{r followup-trends, eval = TRUE}
+ilm_trends(ordered_a, "dose", var = "session")
 ```
 
 ### "Significant in one group but not the other" is not an interaction
