@@ -314,12 +314,16 @@ do.call(rbind, lapply(names(trend_blocks), function(b)
 
 The first set is the trends within each dose; the second, whether the doses
 differ in them. `ilm_trends()` gives the same trend estimates from the result of
-`ilm_aov_ez()`, or from a model, for an ordered factor. It uses the mixed
-model's single error, so its standard errors differ a little from the
-follow-ups', which take each trend's error from the participants' own scores:
+`ilm_aov_ez()`, or from a model, for an ordered factor: one table for each trend
+order, with a row for each dose. It uses the mixed model's single error, so its
+standard errors differ a little from the follow-ups', which take each trend's
+error from the participants' own scores. Pass one table to `ilm_contrast()` to
+compare the doses in that trend:
 
 ```{r followup-trends, eval = TRUE}
-ilm_trends(ordered_a, "dose", var = "session")
+tr <- ilm_trends(ordered_a, "dose", var = "session")
+tr$linear
+ilm_contrast(tr$linear)
 ```
 
 ### "Significant in one group but not the other" is not an interaction

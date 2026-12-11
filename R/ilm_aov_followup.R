@@ -539,9 +539,14 @@ ilm_aov_error_words <- function(scores, why = NULL) {
 
 #' The trends of an ordered factor, within each block of `specs`
 #'
-#' What [ilm_trends()] gives for an ordered `var`: the polynomial contrasts of
-#' `var`'s means, by the same code the follow-ups of [ilm_aov_ez()] use, so the
-#' two agree. The error is the model's.
+#' What [ilm_trends()] gives for an ordered `var`: one table of trends for each
+#' trend order, each an `ilm_emm` with a row for every combination of the
+#' levels of `specs`, so that [ilm_contrast()] on one of them compares the
+#' groups in that trend. A trend is the contrast of `var`'s marginal means
+#' across its levels, in the scale the follow-ups of [ilm_aov_ez()] use: the
+#' linear trend as the change per step, higher orders orthonormal. Each row is
+#' a linear combination of the model's coefficients, so its standard error,
+#' df and p-value are the model's, as for the slopes of [ilm_trends()].
 #'
 #' @param object A fitted [ilm_model()].
 #' @param specs Names of factors the trends are taken within.
@@ -549,8 +554,8 @@ ilm_aov_error_words <- function(scores, why = NULL) {
 #' @param at,weights,level,df As in [ilm_emmeans()].
 #' @param poly_max The highest trend order.
 #' @param mf The model frame.
-#' @return A list of class `"ilm_simple_effects"` holding one set, of
-#'   [ilm_contrast()] results, one per block.
+#' @return A named list of class `"ilm_trend_list"`, `linear`, `quadratic`, ...
+#'   up to `poly_max` (and k - 1 for k levels), each an `ilm_emm`.
 #' @keywords internal
 #' @noRd
 ilm_trends_ordered <- function(object, specs, var, at, weights, level, df,
@@ -568,22 +573,98 @@ ilm_trends_ordered <- function(object, specs, var, at, weights, level, df,
   if (length(num))
     stop("`specs` must be factors for the trends of an ordered factor, and ",
          paste0("`", num, "`", collapse = ", "), " is not", call. = FALSE)
+  if (is.null(object$family) || identical(object$family$name, "multinomial") ||
+      isTRUE(object$ordinal))
+    stop("the trends of an ordered factor are for a model with one linear ",
+         "predictor; this fit has more than one", call. = FALSE)
   lev_of <- function(v) levels(droplevels(factor(mf[[v]])))
-  facs <- c(var, specs)
-  em <- ilm_emmeans(object, facs, at = at, weights = weights, level = level,
-                    df = df)
-  ev <- function(Ws, labels, kind)
-    ilm_aov_eval_model(em, lev_of, facs, Ws, labels, "holm", kind)
-  make <- function(held)
-    ilm_aov_focal(ev, var, lev_of(var), TRUE, poly_max,
-                  ilm_aov_held_W(held, lev_of))
-  blocks <- ilm_aov_blocks(specs, lev_of, make, function(term, where, expr) expr,
-                           var, "trends")
-  nm <- paste0(var, " trends", if (length(specs))
-    paste0(" within each ", paste(specs, collapse = ":")) else "")
-  structure(stats::setNames(list(structure(blocks, set = "focal",
-                                           default = TRUE)), nm),
-            class = "ilm_simple_effects")
+  lv <- lev_of(var); k <- length(lv)
+  if (k < 2L)
+    stop("`var` (", var, ") has fewer than two levels, so it has no trend",
+         call. = FALSE)
+  ## the marginal means of `var` in every combination of the levels of `specs`
+  em <- ilm_emmeans(object, c(var, specs), at = at, weights = weights,
+                    level = level, df = df)
+  d <- as.data.frame(em); L <- attr(em, "L")
+  key <- if (length(specs))
+    do.call(paste, c(unname(as.list(d[specs])), sep = "\r")) else
+      rep("", nrow(d))
+  blocks <- unique(key)
+  vi <- match(as.character(d[[var]]), lv)
+  b <- stats::coef(object)
+  V <- suppressWarnings(as.matrix(stats::vcov(object)))
+  tr <- ilm_aov_trend_weights(k, poly_max)
+  spec_df <- if (length(specs)) d[match(blocks, key), specs, drop = FALSE] else
+    data.frame(.all = "", stringsAsFactors = FALSE)
+  q <- 1 - (1 - level) / 2
+  one <- function(r) {
+    ## a trend of the means is a combination of the means' rows
+    Ln <- t(vapply(blocks, function(bk) {
+      idx <- which(key == bk)
+      colSums(tr[r, vi[idx]] * L[idx, , drop = FALSE])
+    }, numeric(ncol(L))))
+    est <- as.numeric(Ln %*% b)
+    Vem <- Ln %*% V %*% t(Ln)
+    ddf <- ilm_trend_df(object, Ln, df, what = "trend")
+    ## Kenward-Roger's t is the estimate over its ADJUSTED standard error
+    if (!is.null(attr(ddf, "V"))) Vem <- Ln %*% attr(ddf, "V") %*% t(Ln)
+    se <- sqrt(pmax(diag(Vem), 0))
+    stat <- est / se
+    crit <- stats::qt(q, as.numeric(ddf))
+    out <- spec_df
+    rownames(out) <- NULL
+    out$estimate <- est; out$se <- se; out$df <- as.numeric(ddf)
+    out$statistic <- stat
+    out$p.value <- 2 * stats::pt(-abs(stat), as.numeric(ddf))
+    out$lower <- est - crit * se; out$upper <- est + crit * se
+    structure(out, class = c("ilm_trend_emm", "ilm_emm", "data.frame"),
+              L = Ln, V = Vem, specs = specs, weights = weights, type = "link",
+              level = level, family = "gaussian", object = object, var = var,
+              trend = ilm_aov_trend_word(r), df_method = attr(ddf, "method"),
+              df_fallback = attr(ddf, "fallback"))
+  }
+  res <- stats::setNames(lapply(seq_len(nrow(tr)), one),
+                         ilm_aov_trend_word(seq_len(nrow(tr))))
+  structure(res, class = "ilm_trend_list", var = var, specs = specs,
+            levels = k, omitted = max(0L, k - 1L - nrow(tr)))
+}
+
+#' @export
+print.ilm_trend_emm <- function(x, digits = 4, ...) {
+  v <- attr(x, "var"); sp <- attr(x, "specs")
+  cat("Estimated marginal ", attr(x, "trend"), " trend of `", v, "`", sep = "")
+  if (length(sp)) cat(" within ", paste(sp, collapse = " x "), sep = "")
+  cat("\n")
+  cat(ilm_wrap(paste0("averaged with ", attr(x, "weights"), " weights; ",
+                      ilm_df_words(attr(x, "df_method"), attr(x, "df_fallback"),
+                                   what = "trend")),
+               indent = "  "), "\n", sep = "")
+  d <- as.data.frame(x)
+  num <- vapply(d, is.numeric, TRUE)
+  d[num] <- lapply(d[num], function(z) round(z, digits))
+  print(d, row.names = FALSE)
+  ## (Draft wording, for Craig.)
+  cat("\n  p-values above test each trend against ZERO. To test whether the\n",
+      "  groups DIFFER in this trend, pass it to ilm_contrast().\n", sep = "")
+  invisible(x)
+}
+
+#' @export
+print.ilm_trend_list <- function(x, ...) {
+  for (nm in names(x)) {
+    print(x[[nm]])
+    cat("\n")
+  }
+  ## (Draft wording, for Craig.) The scale, once for the list.
+  cat("  The linear trend is the change per step between equally spaced levels;\n",
+      "  higher orders are on the orthonormal scale, which has no natural unit.\n",
+      "  The levels are taken as equally spaced.\n", sep = "")
+  if (attr(x, "omitted") > 0L)
+    cat("  The factor has ", attr(x, "levels"), " levels, so ",
+        attr(x, "levels") - 1L, " trends; the highest ", attr(x, "omitted"),
+        " were not estimated (poly_max). poly_max = Inf estimates them all.\n",
+        sep = "")
+  invisible(x)
 }
 
 ## The companion model of an ilm_aov_ez() result, for the functions that take

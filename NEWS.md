@@ -45,9 +45,11 @@
     an ordered factor carries contrasts of its own, which the follow-ups do
     not use. Trends and their differences and products are adjusted within
     each block by Holm's method unless `adjust` says otherwise.
-  * `ilm_trends()` takes an ordered factor as `var` and gives its trends,
-    through `ilm_contrast(method = "poly")`. `ilm_contrast()` gains
-    `poly_max` and `trend_scale` (`"orthonormal"`, as before, or
+  * `ilm_trends()` takes an ordered factor as `var` and gives its trends, as a
+    named list of `ilm_emm` tables, one for each trend order, each with a row
+    for every combination of the levels of `specs`. `ilm_contrast()` on one of
+    them gives that trend's differences between groups. `ilm_contrast()`
+    gains `poly_max` and `trend_scale` (`"orthonormal"`, as before, or
     `"per_step"`) for `method = "poly"`; with neither, its output is as it
     was.
 

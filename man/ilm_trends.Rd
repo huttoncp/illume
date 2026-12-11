@@ -26,12 +26,14 @@ whose companion mixed model is used.}
 \item{var}{The continuous predictor whose slope is wanted. (Draft wording,
 for Craig:) An ordered factor is accepted too, and has trends in place of
 a slope: the orthogonal polynomial contrasts of its means within each
-combination of the levels of \code{specs}, as \code{\link[=ilm_contrast]{ilm_contrast()}} gives them with
-\code{method = "poly"}. The linear trend is the change per step between
-equally spaced levels, higher trends are on the orthonormal scale, and
-the levels are taken as equally spaced. They are adjusted within each
-block by Holm's method. The result is a list of those contrasts, one per
-block; \code{delta} is not used.}
+combination of the levels of \code{specs}. The linear trend is the change per
+step between equally spaced levels, higher trends are on the orthonormal
+scale, and the levels are taken as equally spaced. The result is then a
+named list of tables of class \code{"ilm_emm"}, one for each trend order
+(\code{linear}, \code{quadratic}, ... up to \code{poly_max}), each with one row for every
+combination of the levels of \code{specs}, so that \code{ilm_contrast()} on one of
+them, as on the slopes, gives that trend's differences between groups.
+The p-values are unadjusted. \code{delta} is not used.}
 
 \item{at}{Named list fixing other predictors, as in \code{\link[=ilm_emmeans]{ilm_emmeans()}}. The
 slope of \code{var} is constant across these unless \code{var} enters non-linearly

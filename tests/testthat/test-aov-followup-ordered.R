@@ -262,37 +262,89 @@ test_that("custom contrasts on an ordered factor are not used, and a note says s
                tolerance = 1e-6)
 })
 
-test_that("ilm_trends() on an ordered factor, and on an ilm_aov_ez() result, agree with posthoc", {
+test_that("ilm_trends() on an ordered factor: one ilm_emm per trend order, and ilm_contrast() of one agrees with posthoc", {
   d <- fo_mixed(seed = 9)
   a <- fo_run(d, "grp", "time", posthoc = "grp:time")
   ap <- fo_run(d, "grp", "time", posthoc = "grp:time", ws_error = "pooled")
-  ph <- a$posthoc[["grp:time"]][["time trends within each grp"]]
-  php <- ap$posthoc[["grp:time"]][["time trends within each grp"]]
+  php <- ap$posthoc[["grp:time"]]
   tr <- ilm_trends(a, "grp", var = "time")
-  expect_s3_class(tr, "ilm_simple_effects")
-  expect_identical(names(tr), "time trends within each grp")
-  for (g in c("g1", "g2")) {
-    k <- paste0("grp = ", g)
-    ## the estimates are the same whichever error: the cells' means
-    expect_equal(tr[[1]][[k]]$estimate, ph[[k]]$estimate, tolerance = 1e-8)
-    ## the standard errors are the model's, which are the follow-ups' only
-    ## when the pooled error is asked for
-    expect_equal(tr[[1]][[k]]$se, php[[k]]$se, tolerance = 1e-12)
-    expect_equal(tr[[1]][[k]]$estimate, php[[k]]$estimate, tolerance = 1e-12)
-    expect_false(isTRUE(all.equal(tr[[1]][[k]]$se, ph[[k]]$se, tolerance = 1e-6)))
+  expect_s3_class(tr, "ilm_trend_list")
+  expect_type(tr, "list")
+  expect_identical(names(tr), c("linear", "quadratic"))
+  for (nm in names(tr)) {
+    expect_s3_class(tr[[nm]], "ilm_emm")
+    ## one row for each level of specs
+    expect_identical(nrow(tr[[nm]]), 2L)
+    expect_setequal(tr[[nm]]$grp, c("g1", "g2"))
   }
-  ## the same from the fit, and the same estimates as the cell means say
+  ## each row is that group's trend: the cells' means say what it is
+  mu <- fo_mu(d, "grp", "time")
+  for (g in c("g1", "g2")) {
+    i <- match(g, tr$linear$grp)
+    expect_equal(tr$linear$estimate[i], sum(fo_lin3 * mu[g, ]), tolerance = 1e-8)
+    expect_equal(tr$quadratic$estimate[i], sum(fo_quad3 * mu[g, ]), tolerance = 1e-8)
+  }
+  ## and the follow-ups' own trends, with the standard errors the model gives
+  ## when the pooled error is asked for
+  blk <- php[["time trends within each grp"]]
+  for (g in c("g1", "g2")) {
+    k <- paste0("grp = ", g); i <- match(g, tr$linear$grp)
+    expect_equal(tr$linear$estimate[i], blk[[k]]$estimate[1], tolerance = 1e-10)
+    expect_equal(tr$linear$se[i], blk[[k]]$se[1], tolerance = 1e-8)
+    expect_equal(tr$quadratic$se[i], blk[[k]]$se[2], tolerance = 1e-8)
+  }
+  ## ilm_contrast() on one table gives that trend's differences between groups,
+  ## which are posthoc's second set
+  set2 <- php[["grp differences in the time trends"]]
+  dl <- ilm_contrast(tr$linear); dq <- ilm_contrast(tr$quadratic)
+  expect_identical(nrow(dl), 1L)
+  expect_equal(abs(dl$estimate), abs(set2$linear$estimate), tolerance = 1e-10)
+  expect_equal(abs(dq$estimate), abs(set2$quadratic$estimate), tolerance = 1e-10)
+  expect_equal(dl$se, set2$linear$se, tolerance = 1e-8)
+  expect_equal(dq$se, set2$quadratic$se, tolerance = 1e-8)
+  ## the estimates are the same under the default error too
+  set2d <- a$posthoc[["grp:time"]][["grp differences in the time trends"]]
+  expect_equal(abs(dl$estimate), abs(set2d$linear$estimate), tolerance = 1e-8)
+  ## the same from the fit
   tr2 <- ilm_trends(a$fit, "grp", var = "time")
-  expect_equal(tr2[[1]][["grp = g1"]]$estimate, php[["grp = g1"]]$estimate,
-               tolerance = 1e-12)
-  ## poly_max applies; a factor that is not ordered keeps its message
+  expect_equal(tr2$linear$estimate, tr$linear$estimate, tolerance = 1e-12)
+  ## poly_max applies, and is checked
   t1 <- ilm_trends(a, "grp", var = "time", poly_max = 1)
-  expect_identical(nrow(t1[[1]][[1]]), 1L)
+  expect_identical(names(t1), "linear")
   expect_error(ilm_trends(a, "grp", var = "time", poly_max = 0), "`poly_max` must be")
+  ## a factor that is not ordered keeps its message
   dd <- d; dd$time <- factor(dd$time, ordered = FALSE)
   fit <- suppressMessages(ilm_model(y ~ grp * time + (1 | id), data = dd,
                                     family = "gaussian", verbose = FALSE))
   expect_error(ilm_trends(fit, "grp", var = "time"), "only defined for a continuous")
+  ## the print says what a trend is and what to do with it
+  out <- capture.output(print(tr))
+  expect_true(any(grepl("pass it to ilm_contrast()", out, fixed = TRUE)))
+  expect_true(any(grepl("change per step between equally spaced levels", out,
+                        fixed = TRUE)))
+})
+
+test_that("ilm_trends() on an ordered factor over two factors and over one", {
+  set.seed(12); n <- 24
+  d <- expand.grid(id = factor(seq_len(n)), time = ordered(paste0("t", 1:3)))
+  d$a <- factor(rep(c("a1", "a2"), each = n / 2))[as.integer(d$id)]
+  d$b <- factor(rep(c("b1", "b2"), times = n / 2))[as.integer(d$id)]
+  d$y <- 1 + 0.5 * as.integer(d$time) + 0.4 * (d$a == "a2") * as.integer(d$time) +
+    rnorm(n)[as.integer(d$id)] + rnorm(nrow(d))
+  fit <- suppressMessages(ilm_model(y ~ a * b * time + (1 | id), data = d,
+                                    family = "gaussian", verbose = FALSE))
+  two <- ilm_trends(fit, c("a", "b"), var = "time")
+  expect_identical(nrow(two$linear), 4L)             # a combination for each row
+  expect_identical(sort(names(two$linear)[1:2]), c("a", "b"))
+  ## ilm_contrast() compares the four combinations, within the one trend
+  expect_identical(nrow(ilm_contrast(two$linear)), 6L)
+  one <- ilm_trends(fit, "a", var = "time")
+  ## averaging over b equally: the mean of the two b rows of the two-factor table
+  m2 <- tapply(two$linear$estimate, two$linear$a, mean)
+  expect_equal(as.numeric(one$linear$estimate[match(c("a1", "a2"), one$linear$a)]),
+               as.numeric(m2[c("a1", "a2")]), tolerance = 1e-8)
+  ## a trend of the whole: the grid has no factor to hold, so none to name
+  expect_error(ilm_trends(fit, "time", var = "time"), "also in `specs`")
 })
 
 test_that("ilm_contrast() poly: default output unchanged, per_step and poly_max available", {
