@@ -143,8 +143,8 @@ Benjamini and Hochberg's with unadjusted ones, as each print says.}
 tests that could be made, the follow-up comparisons and the notes;
 \code{summary()} shows the same with the sphericity table in full, with the
 correction each effect's reported p-value used. It also shows each
-effect's sums of squares and partial eta squared, which is a proposal
-not yet ruled on.}
+effect's sums of squares and partial eta squared, beside the generalized
+eta squared.}
 
 \item{digits}{Digits shown by \code{print()} and \code{summary()}.}
 

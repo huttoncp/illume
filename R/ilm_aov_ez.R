@@ -139,8 +139,8 @@
 #'   tests that could be made, the follow-up comparisons and the notes;
 #'   `summary()` shows the same with the sphericity table in full, with the
 #'   correction each effect's reported p-value used. It also shows each
-#'   effect's sums of squares and partial eta squared, which is a proposal
-#'   not yet ruled on.
+#'   effect's sums of squares and partial eta squared, beside the generalized
+#'   eta squared.
 #' @param digits Digits shown by `print()` and `summary()`.
 #' @param sets `"default"` (the sets of follow-up comparisons a term's factors
 #'   call for, as `ordinal_contrasts` describes) or `"all"` (every set that was
@@ -466,11 +466,9 @@ print.summary.ilm_aov_ez <- function(x, ...) {
 
 ## What summary() adds to the table beyond print(): the correction each
 ## effect's reported p-value used (always, not only when one was applied), and
-## the sums of squares and partial eta squared.
-## PROPOSED, not yet approved: the sums of squares and partial eta squared. To
-## drop them, delete this function and its one call in ilm_aov_print(), the
-## sentence about them in the help of `x, object`, and the `pes` lines of the
-## summary test.
+## the sums of squares and partial eta squared, beside the generalized eta
+## squared that print() shows. They are in one function so that they can be
+## taken out in one place.
 #' @keywords internal
 #' @noRd
 ilm_aov_summary_extra <- function(out, t2, digits) {
