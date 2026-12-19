@@ -182,7 +182,7 @@ ilm_emm_avg <- function(mm, g, specs, w) {
 #' [ilm_ame()] is the population-averaged quantity.
 #'
 #' @param object A fitted [ilm_model()], or an [ilm_aov_ez()] result, whose
-#'   companion mixed model is used. (Draft wording, for Craig:) The means then
+#'   companion mixed model is used. The means then
 #'   come from that model's single pooled error, not from the classical
 #'   stratum-specific error terms of the ANOVA table. The follow-ups of
 #'   [ilm_aov_ez()] take their error from the participants' own scores unless
@@ -592,11 +592,11 @@ ilm_check_poly_max <- function(poly_max) {
 #' adjust and the column reads `"none"` whatever was asked.
 #'
 #' `"holm"` and `"BH"` (Benjamini and Hochberg's false discovery rate) adjust
-#' the p-values by [stats::p.adjust()] within the call. (Draft wording, for
-#' Craig:) Neither has a joint interval of its own, so the intervals are
-#' labelled: under `"holm"` they are Bonferroni's, so that an interval that
-#' excludes 0 is always a comparison Holm's method also finds significant, and
-#' under `"BH"` they are unadjusted. The print says which.
+#' the p-values by [stats::p.adjust()] within the call. Neither has a joint
+#' interval of its own, so the intervals are labelled: under `"holm"` they are
+#' Bonferroni's, so that an interval that excludes 0 is always a comparison
+#' Holm's method also finds significant, and under `"BH"` they are unadjusted.
+#' The print says which.
 #'
 #' @param object An [ilm_emmeans()] result.
 #' @param method `"pairwise"`, `"trt.vs.ctrl"` or `"poly"`. The last assumes
@@ -605,16 +605,14 @@ ilm_check_poly_max <- function(poly_max) {
 #' @param adjust `"max_t"`, `"bonferroni"`, `"holm"`, `"BH"` or `"none"`.
 #' @param poly_max For `method = "poly"`: the highest trend order to estimate,
 #'   `Inf` (the default: all k - 1 trends of k levels) or a whole number of 1
-#'   or more. The print says when higher orders were left out. (Draft wording,
-#'   for Craig.)
+#'   or more. The print says when higher orders were left out.
 #' @param trend_scale For `method = "poly"`: `"orthonormal"` (the default,
 #'   the columns of [stats::contr.poly()]) or `"per_step"`. With `"per_step"`
 #'   the linear trend is the change per step between equally spaced levels, the
 #'   slope of the means on 1, 2, ..., k, so that two levels give the
 #'   difference of the two means and three give half the difference of the
 #'   ends. Trends of higher order stay orthonormal: they have no natural unit.
-#'   Either way the levels are taken as equally spaced. (Draft wording, for
-#'   Craig.)
+#'   Either way the levels are taken as equally spaced.
 #' @param level Confidence level for the family.
 #' @param nsim Draws used to find the studentized-maximum critical value.
 #' @param seed Random seed for that simulation.
@@ -843,7 +841,6 @@ print.ilm_contrast <- function(x, ...) {
                                       "lower", "upper", if (!itx) "p_adj"),
                                     names(x))]
   print(d, row.names = FALSE, digits = 4)
-  ## (Draft wording, for Craig.)
   if (itx)
     cat("\n  This is the interaction itself, so it has no p-value of its own:",
         "its t squared is\n  the interaction's F test in the table.\n")
@@ -857,7 +854,6 @@ print.ilm_contrast <- function(x, ...) {
 ## The lines a printed contrast carries under its table: what its intervals
 ## are, the scale of its trends, and what was left out. `brief` leaves out the
 ## count of comparisons, for a line that stands over a whole set of blocks.
-## (Draft wording, for Craig.)
 #' @keywords internal
 #' @noRd
 ilm_contrast_notes <- function(x, brief = FALSE) {

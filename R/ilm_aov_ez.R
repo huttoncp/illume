@@ -71,10 +71,10 @@
 #'   two-level factor (its F test is the comparison), and except a term that a
 #'   followed-up term of more factors contains: with A, A:B and A:B:C all
 #'   significant, only A:B:C is followed up, and a note names the others.
-#'   `FALSE` never does. A character vector names terms, as `"A:B"` with the
-#'   factors' names in any order; a named term is followed up whatever its
-#'   p-value and order, and a name that is not a term is refused with the list
-#'   of terms. (Draft wording, for Craig.)
+#'   `TRUE` is the same as `"auto"`. `FALSE` never does. A character vector
+#'   names terms, as `"A:B"` with the factors' names in any order; a named term
+#'   is followed up whatever its p-value and order, and a name that is not a
+#'   term is refused with the list of terms.
 #'
 #'   A term's follow-ups are its simple effects: each factor of the term in
 #'   turn, compared within every combination of the levels of the others, so
@@ -92,7 +92,7 @@
 #' @param poly_max The highest trend order the follow-ups of an ordered factor
 #'   estimate: `Inf` (all k - 1 trends of k levels) or a whole number of 1 or
 #'   more. The default is 2, the linear and quadratic trends. When it leaves
-#'   higher trends out, a note says so. (Draft wording, for Craig.)
+#'   higher trends out, a note says so.
 #' @param ordinal_contrasts `"poly"` (the default) follows up a factor that R
 #'   marks as ordered by its trends, the orthogonal polynomial contrasts of
 #'   its means across its levels, whatever contrasts the factor carries (a
@@ -107,7 +107,7 @@
 #'   products as well. All are stored. The print shows the first two sets when
 #'   the ordered factor is within subjects and the first and third when it is
 #'   between, and `sets = "all"` shows every set. `"pairs"` treats ordered
-#'   factors as unordered. (Draft wording, for Craig.)
+#'   factors as unordered.
 #' @param ws_error The error of the follow-up comparisons. `"contrast"` (the
 #'   default) takes each comparison's error from the participants' own scores
 #'   for it -- a person's trend score, difference score or mean -- with the
@@ -119,7 +119,7 @@
 #'   a covariate in the design, which a participant's score does not adjust
 #'   for, the follow-ups come from the mixed model, and a note says so. The
 #'   follow-ups' estimates are the same either way; their standard errors,
-#'   df and p-values are not. (Draft wording, for Craig.)
+#'   df and p-values are not.
 #' @param adjust How the follow-up p-values are adjusted, within each block of
 #'   comparisons (one combination of the levels of the factors held still):
 #'   `"default"` (the single-step studentized maximum, which is Tukey's method
@@ -135,7 +135,7 @@
 #'   `"HF"`, or `"none"`.
 #' @param verbose Narrate the checks.
 #' @param x,object An `ilm_aov_ez()` result, for `print()` and `summary()`.
-#'   (Draft wording, for Craig:) `print()` shows the table, the sphericity
+#'   `print()` shows the table, the sphericity
 #'   tests that could be made, the follow-up comparisons and the notes;
 #'   `summary()` shows the same with the sphericity table in full, with the
 #'   correction each effect's reported p-value used. It also shows each
@@ -369,7 +369,6 @@ ilm_aov_ez <- function(id, dv, data, between = NULL, within = NULL,
     !length(covariate)
   ph <- ilm_aov_posthoc(fit, sel, m, between, within, covariate, adjust,
                         poly_max, ordinal_contrasts, scores)
-  ## (Draft wording, for Craig.)
   if (identical(engine, "mixed") && ws_given)
     say("`ws_error` does not apply with engine = \"mixed\": the follow-ups ",
         "come from the mixed model, with its error.")
@@ -385,7 +384,6 @@ ilm_aov_ez <- function(id, dv, data, between = NULL, within = NULL,
         " ", ilm_aov_adjust_words(adjust, scores))
   ## A comparison that could not be made is said so at the call and in the
   ## notes, naming the term and the error, rather than dropped without a word.
-  ## (Draft wording, for Craig.)
   for (e in unique(vapply(ph$failed, `[[`, "", "term"))) {
     f <- Filter(function(z) identical(z$term, e), ph$failed)
     txt <- paste0("the follow-up for `", e, "` failed: ",
@@ -529,7 +527,7 @@ ilm_aov_print <- function(x, digits, full, sets = "default") {
     print(ms, row.names = FALSE)
   }
   if (length(x$posthoc)) {
-    cat("\nFollow-up comparisons:\n")      # (Draft wording, for Craig.)
+    cat("\nFollow-up comparisons:\n")
     for (nm in names(x$posthoc)) {
       cat("\n-- ", nm, " --\n", sep = "")
       if (inherits(x$posthoc[[nm]], "ilm_simple_effects"))

@@ -1,9 +1,8 @@
 # illume 0.0.8.9004
 
-* (Draft wording, for Craig.) `ilm_aov_ez()` follows up every significant
-  interaction, however few levels its factors have. Before, a term none of
-  whose factors had three levels got nothing, so a 2 x 2 interaction was
-  reported without a follow-up. Now each factor of the term is compared within
+* `ilm_aov_ez()` follows up every significant interaction, however few levels
+  its factors have. Before, a term none of whose factors had three levels got
+  nothing, so a 2 x 2 interaction was reported without a follow-up. Now each factor of the term is compared within
   every combination of the levels of the others, for a term of any order: a
   three-way term used to get every pairwise comparison of its cells, and now
   gets those simple effects. A main effect of a two-level factor is still not
@@ -19,13 +18,14 @@
   * `alpha` is now checked: a number between 0 and 1. A name in `posthoc` that
     is not a term is now an error that lists the terms; it was skipped without
     a word. A follow-up that cannot be made is now a warning and a note naming
-    the term and the error; it was dropped without a word.
+    the term and the error; it was dropped without a word. `posthoc = TRUE`
+    now means `"auto"`; it used to follow up nothing, without a word.
   * `summary()` of an `ilm_aov_ez()` result is new. Its notes, and `print()`'s,
     now print one wrapped line to a line; they used to run together.
 
-* (Draft wording, for Craig.) `ilm_aov_ez()` follows up an ordered factor by
-  its trends. Before, a factor that R marks as ordered was followed up by
-  pairwise comparisons like any other; `ordinal_contrasts = "pairs"` gives
+* `ilm_aov_ez()` follows up an ordered factor by its trends. Before, a factor
+  that R marks as ordered was followed up by pairwise comparisons like any
+  other; `ordinal_contrasts = "pairs"` gives
   that back. The trends are the orthogonal polynomial contrasts of the
   factor's means across its levels, within each combination of the levels of
   the other factors of the term. The linear trend is the change per step
@@ -53,9 +53,8 @@
     `"per_step"`) for `method = "poly"`; with neither, its output is as it
     was.
 
-* (Draft wording, for Craig.) The follow-ups of `ilm_aov_ez()` now take each
-  comparison's error from the participants' own scores for it. Before, every
-  follow-up used the companion mixed model's single pooled error, which
+* The follow-ups of `ilm_aov_ez()` now take each comparison's error from the
+  participants' own scores for it. Before, every follow-up used the companion mixed model's single pooled error, which
   assumes the within-participants cells have equal variances and equal
   covariances. Now a comparison within participants, such as a trend or the
   difference between two times, is a t test on each person's score for it,

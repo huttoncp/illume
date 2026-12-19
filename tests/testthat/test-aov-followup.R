@@ -66,6 +66,20 @@ test_that("an interaction that is not significant gets no follow-up, and a named
   expect_length(fu_run(d, c("A", "B"), posthoc = FALSE)$posthoc, 0L)
 })
 
+test_that("posthoc = TRUE is the same as \"auto\"", {
+  d <- fu_between(f = function(d) 1.2 * fu_s(d$A) * fu_s(d$B))
+  a <- fu_run(d, c("A", "B"))
+  b <- fu_run(d, c("A", "B"), posthoc = TRUE)
+  expect_identical(names(a$posthoc), "A:B")
+  expect_identical(names(b$posthoc), names(a$posthoc))
+  expect_identical(b$notes, a$notes)
+  expect_equal(b$posthoc[["A:B"]][[1]][[1]]$estimate,
+               a$posthoc[["A:B"]][[1]][[1]]$estimate)
+  ## and where "auto" leaves a term out, TRUE does too
+  d0 <- fu_between(f = function(d) 0.9 * fu_s(d$A), seed = 4)
+  expect_length(fu_run(d0, c("A", "B"), posthoc = TRUE)$posthoc, 0L)
+})
+
 test_that("a name that is not a term is refused with the list of terms, before the fit", {
   d <- fu_between()
   expect_error(fu_run(d, c("A", "B"), posthoc = "A:C"),
@@ -83,7 +97,7 @@ test_that("alpha, max_x_order and posthoc are checked", {
   for (bad in list(1, 0, -3, 2.5, NA_real_, "Inf", c(2, 3), TRUE))
     expect_error(fu_run(d, c("A", "B"), max_x_order = bad),
                  "`max_x_order` must be `Inf` or a whole number of 2 or more")
-  for (bad in list(TRUE, NULL, 1, NA, c("A", NA)))
+  for (bad in list(NULL, 1, NA, c(TRUE, TRUE), c("A", NA)))
     expect_error(fu_run(d, c("A", "B"), posthoc = bad), "`posthoc` must be")
   ## the good values pass
   for (ok in list(Inf, 2, 3, 10))

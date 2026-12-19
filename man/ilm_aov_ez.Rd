@@ -66,10 +66,10 @@ it for each term whose p-value is below \code{alpha}, except a main effect of a
 two-level factor (its F test is the comparison), and except a term that a
 followed-up term of more factors contains: with A, A:B and A:B:C all
 significant, only A:B:C is followed up, and a note names the others.
-\code{FALSE} never does. A character vector names terms, as \code{"A:B"} with the
-factors' names in any order; a named term is followed up whatever its
-p-value and order, and a name that is not a term is refused with the list
-of terms. (Draft wording, for Craig.)
+\code{TRUE} is the same as \code{"auto"}. \code{FALSE} never does. A character vector
+names terms, as \code{"A:B"} with the factors' names in any order; a named term
+is followed up whatever its p-value and order, and a name that is not a
+term is refused with the list of terms.
 
 A term's follow-ups are its simple effects: each factor of the term in
 turn, compared within every combination of the levels of the others, so
@@ -94,7 +94,7 @@ place.}
 \item{poly_max}{The highest trend order the follow-ups of an ordered factor
 estimate: \code{Inf} (all k - 1 trends of k levels) or a whole number of 1 or
 more. The default is 2, the linear and quadratic trends. When it leaves
-higher trends out, a note says so. (Draft wording, for Craig.)}
+higher trends out, a note says so.}
 
 \item{ordinal_contrasts}{\code{"poly"} (the default) follows up a factor that R
 marks as ordered by its trends, the orthogonal polynomial contrasts of
@@ -110,7 +110,7 @@ level of the ordered one; two ordered factors get their trend-by-trend
 products as well. All are stored. The print shows the first two sets when
 the ordered factor is within subjects and the first and third when it is
 between, and \code{sets = "all"} shows every set. \code{"pairs"} treats ordered
-factors as unordered. (Draft wording, for Craig.)}
+factors as unordered.}
 
 \item{ws_error}{The error of the follow-up comparisons. \code{"contrast"} (the
 default) takes each comparison's error from the participants' own scores
@@ -123,7 +123,7 @@ within-participants cells, so it needs no sphericity correction.
 a covariate in the design, which a participant's score does not adjust
 for, the follow-ups come from the mixed model, and a note says so. The
 follow-ups' estimates are the same either way; their standard errors,
-df and p-values are not. (Draft wording, for Craig.)}
+df and p-values are not.}
 
 \item{adjust}{How the follow-up p-values are adjusted, within each block of
 comparisons (one combination of the levels of the factors held still):
@@ -139,7 +139,7 @@ Benjamini and Hochberg's with unadjusted ones, as each print says.}
 \item{verbose}{Narrate the checks.}
 
 \item{x, object}{An \code{ilm_aov_ez()} result, for \code{print()} and \code{summary()}.
-(Draft wording, for Craig:) \code{print()} shows the table, the sphericity
+\code{print()} shows the table, the sphericity
 tests that could be made, the follow-up comparisons and the notes;
 \code{summary()} shows the same with the sphericity table in full, with the
 correction each effect's reported p-value used. It also shows each

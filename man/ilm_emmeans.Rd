@@ -18,7 +18,7 @@ ilm_emmeans(
 }
 \arguments{
 \item{object}{A fitted \code{\link[=ilm_model]{ilm_model()}}, or an \code{\link[=ilm_aov_ez]{ilm_aov_ez()}} result, whose
-companion mixed model is used. (Draft wording, for Craig:) The means then
+companion mixed model is used. The means then
 come from that model's single pooled error, not from the classical
 stratum-specific error terms of the ANOVA table. The follow-ups of
 \code{\link[=ilm_aov_ez]{ilm_aov_ez()}} take their error from the participants' own scores unless

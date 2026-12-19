@@ -46,8 +46,7 @@ the levels are ordered and equally spaced.}
 
 \item{poly_max}{For \code{method = "poly"}: the highest trend order to estimate,
 \code{Inf} (the default: all k - 1 trends of k levels) or a whole number of 1
-or more. The print says when higher orders were left out. (Draft wording,
-for Craig.)}
+or more. The print says when higher orders were left out.}
 
 \item{trend_scale}{For \code{method = "poly"}: \code{"orthonormal"} (the default,
 the columns of \code{\link[stats:contrast]{stats::contr.poly()}}) or \code{"per_step"}. With \code{"per_step"}
@@ -55,8 +54,7 @@ the linear trend is the change per step between equally spaced levels, the
 slope of the means on 1, 2, ..., k, so that two levels give the
 difference of the two means and three give half the difference of the
 ends. Trends of higher order stay orthonormal: they have no natural unit.
-Either way the levels are taken as equally spaced. (Draft wording, for
-Craig.)}
+Either way the levels are taken as equally spaced.}
 }
 \value{
 A data frame with \code{contrast}, \code{estimate}, \code{se}, \code{df}, \code{lower},
@@ -89,11 +87,11 @@ comparisons chosen in advance. With a single contrast there is nothing to
 adjust and the column reads \code{"none"} whatever was asked.
 
 \code{"holm"} and \code{"BH"} (Benjamini and Hochberg's false discovery rate) adjust
-the p-values by \code{\link[stats:p.adjust]{stats::p.adjust()}} within the call. (Draft wording, for
-Craig:) Neither has a joint interval of its own, so the intervals are
-labelled: under \code{"holm"} they are Bonferroni's, so that an interval that
-excludes 0 is always a comparison Holm's method also finds significant, and
-under \code{"BH"} they are unadjusted. The print says which.
+the p-values by \code{\link[stats:p.adjust]{stats::p.adjust()}} within the call. Neither has a joint
+interval of its own, so the intervals are labelled: under \code{"holm"} they are
+Bonferroni's, so that an interval that excludes 0 is always a comparison
+Holm's method also finds significant, and under \code{"BH"} they are unadjusted.
+The print says which.
 }
 
 \examples{

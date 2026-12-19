@@ -31,8 +31,9 @@ ilm_aov_check_args <- function(posthoc, alpha, max_x_order, poly_max) {
          (max_x_order == floor(max_x_order) && max_x_order >= 2))))
     stop("`max_x_order` must be `Inf` or a whole number of 2 or more, not ",
          paste(deparse(max_x_order), collapse = ""), call. = FALSE)
-  if (!(isFALSE(posthoc) || (is.character(posthoc) && !anyNA(posthoc))))
-    stop("`posthoc` must be \"auto\", FALSE, or the names of terms, not ",
+  if (!(isTRUE(posthoc) || isFALSE(posthoc) ||
+        (is.character(posthoc) && !anyNA(posthoc))))
+    stop("`posthoc` must be \"auto\", TRUE, FALSE, or the names of terms, not ",
          paste(deparse(posthoc), collapse = ""), call. = FALSE)
   ilm_check_poly_max(poly_max)
   invisible(NULL)
@@ -74,7 +75,7 @@ ilm_aov_named_terms <- function(named, effects) {
 #' A term named by the user runs whatever its p-value and order.
 #'
 #' @param tab The ANOVA table.
-#' @param posthoc `"auto"`, `FALSE` or term names.
+#' @param posthoc `"auto"` (or `TRUE`, the same), `FALSE` or term names.
 #' @param alpha,max_x_order As in [ilm_aov_ez()].
 #' @param covariate Covariate names.
 #' @param nlev Number of levels of each factor, named.
@@ -85,6 +86,7 @@ ilm_aov_named_terms <- function(named, effects) {
 ilm_aov_select <- function(tab, posthoc, alpha, max_x_order, covariate, nlev) {
   none <- list(run = character(0), notes = character(0))
   if (isFALSE(posthoc) || !length(posthoc)) return(none)
+  if (isTRUE(posthoc)) posthoc <- "auto"
   if (!identical(posthoc, "auto"))
     return(list(run = ilm_aov_named_terms(posthoc, tab$effect),
                 notes = character(0)))
@@ -107,7 +109,6 @@ ilm_aov_select <- function(tab, posthoc, alpha, max_x_order, covariate, nlev) {
         all(parts[[i]] %in% parts[[j]]), TRUE)]
     if (length(over)) {
       drop <- c(drop, i)
-      ## (Draft wording, for Craig.)
       notes <- c(notes, paste0(
         tab$effect[i], " is significant too, but ",
         paste(tab$effect[over], collapse = " and "),
@@ -313,7 +314,6 @@ ilm_aov_posthoc <- function(fit, sel, m, between, within, covariate, adjust,
     strsplit(e, ":", fixed = TRUE)[[1]]))), ord)
   used <- used[vapply(used, function(f) length(lev_of(f)) >= 2L, TRUE)]
   if (length(used)) {
-    ## (Draft wording, for Craig.)
     notes <- c(notes, paste(
       "Trends: the linear trend is the change per step between equally spaced",
       "levels, and the higher orders are on the orthonormal scale, which has",
@@ -481,7 +481,6 @@ print.ilm_simple_effects <- function(x, sets = c("default", "all"), ...) {
     for (s in unique(unlist(lapply(x[[dir]], ilm_contrast_notes, brief = TRUE))))
       cat(s, "\n\n", sep = "")
   }
-  ## (Draft wording, for Craig.)
   if (hidden)
     cat("  ", hidden, if (hidden == 1L) " more set is" else " more sets are",
         " stored and not shown; `sets = \"all\"` shows ",
@@ -490,7 +489,6 @@ print.ilm_simple_effects <- function(x, sets = c("default", "all"), ...) {
 }
 
 ## What the follow-ups' p-values were adjusted by, in a sentence for the notes.
-## (Draft wording, for Craig.)
 #' @keywords internal
 #' @noRd
 ilm_aov_adjust_words <- function(adjust, scores = FALSE) {
@@ -521,7 +519,6 @@ ilm_aov_adjust_words <- function(adjust, scores = FALSE) {
 }
 
 ## Where the follow-ups' error came from, in a sentence for the notes.
-## (Draft wording, for Craig.)
 #' @keywords internal
 #' @noRd
 ilm_aov_error_words <- function(scores, why = NULL) {
@@ -643,9 +640,8 @@ print.ilm_trend_emm <- function(x, digits = 4, ...) {
   num <- vapply(d, is.numeric, TRUE)
   d[num] <- lapply(d[num], function(z) round(z, digits))
   print(d, row.names = FALSE)
-  ## (Draft wording, for Craig.)
-  cat("\n  p-values above test each trend against ZERO. To test whether the\n",
-      "  groups DIFFER in this trend, pass it to ilm_contrast().\n", sep = "")
+  cat("\n  p-values above test each trend against zero. To test whether the\n",
+      "  groups differ in this trend, pass it to ilm_contrast().\n", sep = "")
   invisible(x)
 }
 
@@ -655,7 +651,7 @@ print.ilm_trend_list <- function(x, ...) {
     print(x[[nm]])
     cat("\n")
   }
-  ## (Draft wording, for Craig.) The scale, once for the list.
+  ## The scale, once for the list.
   cat("  The linear trend is the change per step between equally spaced levels;\n",
       "  higher orders are on the orthonormal scale, which has no natural unit.\n",
       "  The levels are taken as equally spaced.\n", sep = "")

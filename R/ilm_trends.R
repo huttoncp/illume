@@ -68,13 +68,13 @@
 #' @param object A fitted `"ilm_model"` object, or an [ilm_aov_ez()] result,
 #'   whose companion mixed model is used.
 #' @param specs Factor(s) to compute the slope within, as a character vector.
-#' @param var The continuous predictor whose slope is wanted. (Draft wording,
-#'   for Craig:) An ordered factor is accepted too, and has trends in place of
-#'   a slope: the orthogonal polynomial contrasts of its means within each
-#'   combination of the levels of `specs`. The linear trend is the change per
-#'   step between equally spaced levels, higher trends are on the orthonormal
-#'   scale, and the levels are taken as equally spaced. The result is then a
-#'   named list of tables of class `"ilm_emm"`, one for each trend order
+#' @param var The continuous predictor whose slope is wanted. An ordered
+#'   factor is accepted too, and has trends in place of a slope: the
+#'   orthogonal polynomial contrasts of its means within each combination of
+#'   the levels of `specs`. The linear trend is the change per step between
+#'   equally spaced levels, higher trends are on the orthonormal scale, and the
+#'   levels are taken as equally spaced. The result is then a named list of
+#'   tables of class `"ilm_emm"`, one for each trend order
 #'   (`linear`, `quadratic`, ... up to `poly_max`), each with one row for every
 #'   combination of the levels of `specs`, so that `ilm_contrast()` on one of
 #'   them, as on the slopes, gives that trend's differences between groups.
@@ -299,7 +299,7 @@ ilm_trend_df <- function(object, L, df, what = "slope")
 #' @keywords internal
 #' @noRd
 ilm_df_words <- function(method, fallback = NULL, what = "row") {
-  ## (Draft wording, for Craig.) The follow-ups of ilm_aov_ez() that take
+  ## The follow-ups of ilm_aov_ez() that take
   ## their error from the participants' own scores
   if (identical(method, "scores"))
     return(paste("t tests on N - g df; each comparison's error is the pooled",
@@ -332,8 +332,8 @@ print.ilm_trends <- function(x, digits = 4, ...) {
     cat("\n  Slopes of each category's CENTRED log-odds -- its log-probability\n",
         "  less the average over the categories. For the change in each\n",
         "  category's probability, use ilm_ame().\n", sep = "")
-  cat("\n  p-values above test each slope against ZERO. To test whether the\n",
-      "  slopes DIFFER from one another, pass this to ilm_contrast().\n",
+  cat("\n  p-values above test each slope against zero. To test whether the\n",
+      "  slopes differ from one another, pass this to ilm_contrast().\n",
       sep = "")
   invisible(x)
 }

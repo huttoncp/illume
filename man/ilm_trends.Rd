@@ -23,13 +23,13 @@ whose companion mixed model is used.}
 
 \item{specs}{Factor(s) to compute the slope within, as a character vector.}
 
-\item{var}{The continuous predictor whose slope is wanted. (Draft wording,
-for Craig:) An ordered factor is accepted too, and has trends in place of
-a slope: the orthogonal polynomial contrasts of its means within each
-combination of the levels of \code{specs}. The linear trend is the change per
-step between equally spaced levels, higher trends are on the orthonormal
-scale, and the levels are taken as equally spaced. The result is then a
-named list of tables of class \code{"ilm_emm"}, one for each trend order
+\item{var}{The continuous predictor whose slope is wanted. An ordered
+factor is accepted too, and has trends in place of a slope: the
+orthogonal polynomial contrasts of its means within each combination of
+the levels of \code{specs}. The linear trend is the change per step between
+equally spaced levels, higher trends are on the orthonormal scale, and the
+levels are taken as equally spaced. The result is then a named list of
+tables of class \code{"ilm_emm"}, one for each trend order
 (\code{linear}, \code{quadratic}, ... up to \code{poly_max}), each with one row for every
 combination of the levels of \code{specs}, so that \code{ilm_contrast()} on one of
 them, as on the slopes, gives that trend's differences between groups.

@@ -1211,7 +1211,6 @@ ilm_interpret.ilm_contrast <- function(object, causal = NULL, ame = FALSE,
       max_t = sprintf("with intervals and p-values adjusted so that all %d hold together at %s (the single-step studentized maximum)",
                       nrow(d), paste0(100 * lev, "%")),
       bonferroni = "adjusted by Bonferroni, which is conservative",
-      ## (Draft wording, for Craig.)
       holm = sprintf("with p-values adjusted by Holm's method and intervals by Bonferroni's, so that an interval that excludes zero is always a comparison Holm's method also finds significant (%d comparisons)",
                      nrow(d)),
       BH = sprintf("with p-values adjusted to control the false discovery rate (Benjamini and Hochberg) across the %d comparisons; the intervals are not adjusted",
