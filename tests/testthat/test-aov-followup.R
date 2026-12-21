@@ -367,7 +367,9 @@ test_that("ilm_emmeans() and ilm_trends() take an ilm_aov_ez() result and agree 
   ct <- ilm_contrast(em)
   blk <- a$posthoc[["A:B"]][["A within each B"]][["B = L2"]]
   expect_equal(ct$estimate, blk$estimate, tolerance = 1e-12)
-  expect_equal(ct$se, blk$se, tolerance = 1e-12)
+  ## the model's error comes from an optimiser and the follow-up's from the
+  ## scores, so their standard errors agree to the optimiser's tolerance
+  expect_equal(ct$se, blk$se, tolerance = 1e-6)
   ## a covariate gives ilm_trends() something to take a slope of
   set.seed(7); n <- 60
   dc <- data.frame(id = factor(seq_len(n)), g = factor(rep(c("c", "t"), n / 2)),
