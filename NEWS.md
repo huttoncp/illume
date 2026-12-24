@@ -83,8 +83,6 @@
   and `ilm_trends()` also accept an `ilm_aov_ez()` result, and use its
   companion mixed model.
 
-# illume 0.0.8.9003
-
 * (Draft wording, for Craig.) A fit whose dispersion is held at its limit,
   such as a beta's phi past 1e10, could fail its gradient and optimizer
   checks although it was all but at the optimum: rounding in the likelihood
@@ -92,6 +90,8 @@
   there, one Newton step in the other parameters now finishes the fit, and
   the optimizer check says so. A fit cut off at an iteration limit is left as
   it was.
+
+# illume 0.0.8.9003
 
 * `ilm_data()` is now exported, and `ilm_is_reml()` is new. `ilm_data(fit)`
   returns the rows a fit was made from, with the variables that transformed
