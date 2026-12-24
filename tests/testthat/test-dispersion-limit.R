@@ -122,18 +122,73 @@ test_that("a beta's phi stopped anywhere on its flat ridge is held", {
 ## other parameters to converge from a point it did not choose, so whether
 ## every other check passes there can depend on the platform. A failure names
 ## the failed checks and their causes.
+##
+## Past a phi of 1e10 the objective's rounding noise leaves the optimiser short,
+## by different amounts from one stop to the next, and ilm_disp_polish() takes
+## the last step. Without it the stop at 23.5 failed two checks on Windows, and
+## the one at 24 on CI's macOS (arm64) job.
 test_that("a beta's phi stopped on its flat ridge passes every check", {
   skip_if(Sys.info()[["sysname"]] == "Linux",
           "a stop forced on the optimiser passes its other checks only off Linux")
   d <- dl_beta(71272, 200)
-  for (t in c(16, 18, 20, 22, 24)) {
+  for (t in c(16, 18, 20, 22, 23.5, 24, 25)) {
     f <- with_mocked_bindings(suppressMessages(dl_fit(d, "beta")),
                               nlminb = disp_pinned(t))
     bad <- f$checks$status == "FAIL"
-    expect_true(f$ok, info = sprintf("logdisp pinned at %g; failed: %s", t,
-                                     paste(f$checks$check[bad], f$checks$cause[bad],
-                                           sep = ": ", collapse = "; ")))
+    at <- sprintf("logdisp pinned at %g; failed: %s", t,
+                  paste(f$checks$check[bad], f$checks$cause[bad], sep = ": ",
+                        collapse = "; "))
+    expect_true(f$ok, info = at)
+    expect_identical(f$checks$status[f$checks$check == "gradient"], "OK",
+                     info = at)
   }
+})
+
+## The step by itself, on a quadratic in two parameters with a dispersion the
+## function does not depend on: the same on every platform.
+test_that("a held dispersion's stop is finished by one short Newton step", {
+  m <- c(0.5, -1)
+  quad <- function(H) {
+    g <- function(p) c(as.numeric(H %*% (p[1:2] - m)), 0)
+    list(fn = function(p) 0.5 * sum((p[1:2] - m) * g(p)[1:2]), gr = g)
+  }
+  H <- matrix(c(900, 5, 5, 3), 2)
+  pn <- c("beta", "beta", "logdisp")
+  cb <- list(blocks = list(dispersion = 3L), flagged = "dispersion", keep = 1:2,
+             maybe = character(0), force = character(0), mpush = list())
+  stopped <- function(obj, off) {
+    p <- stats::setNames(c(m + off, 24), pn)
+    list(par = p, objective = obj$fn(p), convergence = 1L,
+         message = "false convergence (8)")
+  }
+  obj <- quad(H)
+
+  ## short by 2e-5 in the steep direction: a gradient of 9e-3, and one step
+  o <- stopped(obj, c(1e-5, 2e-5))
+  out <- illume:::ilm_disp_polish(obj, o, pn, cb)
+  expect_equal(unname(out$par[1:2]), m, tolerance = 1e-9)
+  expect_identical(out$par[["logdisp"]], 24)
+  expect_identical(out$objective, obj$fn(out$par))
+  expect_match(out$message, "one Newton step", fixed = TRUE)
+
+  ## nothing to do where the gradient already passes, where no dispersion is
+  ## held, or where the optimiser broke down
+  expect_null(illume:::ilm_disp_polish(obj, stopped(obj, c(1e-7, 1e-7)), pn, cb))
+  expect_null(illume:::ilm_disp_polish(obj, o, pn,
+                                       utils::modifyList(cb, list(flagged = character(0)))))
+  expect_null(illume:::ilm_disp_polish(obj, c(o, nonfinite = TRUE), pn, cb))
+  ## nor where the optimiser was cut off with more to do
+  cut <- utils::modifyList(
+    o, list(message = "iteration limit reached without convergence (10)"))
+  expect_null(illume:::ilm_disp_polish(obj, cut, pn, cb))
+
+  ## a long way off is not a stop to finish
+  expect_null(illume:::ilm_disp_polish(obj, stopped(obj, c(0.02, 0.02)), pn, cb))
+
+  ## nor is a point where the other parameters are not at a minimum
+  saddle <- quad(diag(c(900, -3)))
+  expect_null(illume:::ilm_disp_polish(saddle, stopped(saddle, c(1e-5, 2e-3)),
+                                       pn, cb))
 })
 
 ## The unforced flat case is still skipped on macOS: beyond a phi of about

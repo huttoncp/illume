@@ -1316,6 +1316,20 @@ ilm_postcheck <- function(opt, obj, sdr, C, has_ar, pre, Sig, Sigd, re_struct, k
 ## boundary variance through with a standard error in the billions; a
 ## boundary is treated as one here instead.
 
+## Positive definite on a scale-free test (the reasons for it are given where
+## ilm_hess_recover() uses it).
+#' @keywords internal
+#' @noRd
+ilm_pd <- function(M) {
+  dg <- diag(M)
+  if (!length(dg) || any(!is.finite(dg)) || any(dg <= 0)) return(FALSE)
+  S <- M / sqrt(outer(dg, dg))
+  ev <- tryCatch(eigen(S, symmetric = TRUE, only.values = TRUE)$values,
+                 error = function(e) NA_real_)
+  all(is.finite(ev)) && min(ev) > 1e-6 &&
+    !inherits(try(chol(M), silent = TRUE), "try-error")
+}
+
 ## Hessian of `fn` from its exact gradient: central differences at steps s and
 ## s/2, combined so the leading error term cancels.
 #' @keywords internal
@@ -1509,6 +1523,67 @@ ilm_disp_flat <- function(obj, par, pn, cb, side = 1L) {
   cb$blocks[["dispersion"]] <- NULL
   cb$keep <- sort(c(cb$keep, id))
   cb
+}
+
+## A DISPERSION AT ITS LIMIT CAN LEAVE THE OPTIMISER SHORT. At a beta's phi of
+## 1e10 and more the objective carries rounding noise that grows with phi --
+## 1.7e-6 between points 1e-10 apart at phi 1.6e10 -- and nlminb, which cannot
+## see gains below that noise, stops with "false convergence" wherever it is.
+## Between neighbouring forced stops the gradient it left ran from 6e-5 to
+## 1.8e-2, the curvature being up to 900, and at the worst of them the gradient
+## check FAILed a fit whose estimates were within 2.2e-5 of the optimum. What
+## was left to gain there, about 4e-7 by the quadratic, is below the objective's
+## noise, so nlminb cannot take it; the gradient is thousands of times its own
+## noise, so a Newton step, which needs only the gradient, can. So, where a
+## dispersion is held and the other parameters' gradient is over the line, take
+## one step from their Hessian, and keep it only if it is short, leaves a
+## smaller gradient and does not raise the objective past the flatness
+## tolerance. Returns the optimiser's result moved to that point, or NULL to
+## leave the fit as it was. A fit whose gradient passes is given nothing but
+## that one gradient evaluation. A stop at the iteration or evaluation limit is
+## not one the noise made: the optimiser was cut off with more to do, the
+## checks should go on saying so, and no step is taken.
+ilm_polish_grad <- 1e-3  # the gradient check's line for OK
+ilm_polish_step <- 1e-2  # the longest step that only finishes a stop
+
+#' @keywords internal
+#' @noRd
+ilm_disp_polish <- function(obj, opt, pn, cb, side = 1L) {
+  if (!"dispersion" %in% cb$flagged || isTRUE(opt$nonfinite) ||
+      any(grepl("limit reached", opt$message, fixed = TRUE))) return(NULL)
+  gr <- function(p) as.numeric(obj$gr(p))
+  over <- function(g) !all(is.finite(g)) || max(abs(g), 0) > ilm_polish_grad
+  g <- tryCatch(gr(opt$par), error = function(e) NA_real_)
+  if (!over(g[pn != "logdisp"])) return(NULL)
+  cb <- ilm_re_flat(obj, opt$par, ilm_disp_flat(obj, opt$par, pn, cb, side))
+  if (!"dispersion" %in% cb$flagged) return(NULL)
+  free <- setdiff(seq_along(opt$par),
+                  unlist(cb$blocks[cb$flagged], use.names = FALSE))
+  g0 <- g[free]
+  if (!length(free) || !all(is.finite(g0)) || !over(g0)) return(NULL)
+  at <- function(z) { p <- opt$par; p[free] <- z; p }
+  H <- tryCatch(ilm_hessian(function(z) gr(at(z))[free], opt$par[free]),
+                error = function(e) NULL)
+  out <- NULL
+  if (!is.null(H) && all(is.finite(H)) && ilm_pd(H)) {
+    step <- -solve(H, g0)
+    if (all(is.finite(step)) && max(abs(step)) <= ilm_polish_step) {
+      p1 <- at(opt$par[free] + step)
+      f1 <- tryCatch(as.numeric(obj$fn(p1)), error = function(e) NA_real_)
+      g1 <- tryCatch(gr(p1)[free], error = function(e) NA_real_)
+      if (is.finite(f1) && all(is.finite(g1)) && max(abs(g1)) < max(abs(g0)) &&
+          f1 <= opt$objective + ilm_disp_flat_tol) {
+        out <- opt
+        out$par <- p1; out$objective <- f1
+        out$message <- paste0(opt$message, "; finished by one Newton step, ",
+                              "as the dispersion is at its limit")
+      }
+    }
+  }
+  ## the gradient calls moved the tape; put it at the point returned
+  invisible(tryCatch(obj$fn(if (is.null(out)) opt$par else out$par),
+                     error = function(e) NULL))
+  out
 }
 
 ## A RANDOM EFFECT'S SD SHORT OF ZERO. The optimiser can stop on a flat
@@ -1986,15 +2061,7 @@ ilm_hess_recover <- function(obj, opt, sdr, cb, joint) {
   ## lets the same case through. Rescaled to a unit diagonal, differencing
   ## noise sits near 1e-8 and a genuine dependence at the aliasing check's
   ## own FAIL line (|correlation| 0.995) sits near 5e-3; 1e-6 separates them.
-  pd <- function(M) {
-    dg <- diag(M)
-    if (!length(dg) || any(!is.finite(dg)) || any(dg <= 0)) return(FALSE)
-    S <- M / sqrt(outer(dg, dg))
-    ev <- tryCatch(eigen(S, symmetric = TRUE, only.values = TRUE)$values,
-                   error = function(e) NA_real_)
-    all(is.finite(ev)) && min(ev) > 1e-6 &&
-      !inherits(try(chol(M), silent = TRUE), "try-error")
-  }
+  pd <- ilm_pd
   redo <- function(Hm) tryCatch(suppressWarnings(
     sdreport(obj, par.fixed = opt$par, hessian.fixed = Hm,
              getJointPrecision = joint)), error = function(e) NULL)
@@ -3223,6 +3290,15 @@ ilm_fit <- function(X, y, J = NULL, re_list = list(), re_struct = NULL, ar = NUL
       ## the tape last evaluated wherever nlminb stopped; put it at the optimum
       invisible(tryCatch(obj$fn(opt$par), error = function(e) NULL))
     }
+  }
+  ## a dispersion at its limit can leave the rest a short step from finished
+  o3 <- ilm_disp_polish(obj, opt, pn, cb,
+                        side = if (is.null(fam$disp_limit)) 1L else fam$disp_limit)
+  if (!is.null(o3)) {
+    opt <- o3
+    s <- structs(opt$par)
+    cb <- ilm_cov_blocks(re, s$Sig, s$Sigd, ty, rk, dk, toff, ar, opt$par, pn,
+                         fam, ysd)
   }
   Sig <- s$Sig; Sigd <- s$Sigd; Lams <- s$Lams
   pe <- opt$par; thv <- pe[pn == "theta"]
