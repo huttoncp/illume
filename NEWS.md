@@ -83,13 +83,12 @@
   and `ilm_trends()` also accept an `ilm_aov_ez()` result, and use its
   companion mixed model.
 
-* (Draft wording, for Craig.) A fit whose dispersion is held at its limit,
-  such as a beta's phi past 1e10, could fail its gradient and optimizer
-  checks although it was all but at the optimum: rounding in the likelihood
-  stops `nlminb()` just short of it. Where the gradient check would not pass
-  there, one Newton step in the other parameters now finishes the fit, and
-  the optimizer check says so. A fit cut off at an iteration limit is left as
-  it was.
+* A fit whose dispersion is held at its limit, such as a beta's phi past 1e10,
+  could fail its gradient and optimizer checks although it was all but at the
+  optimum: rounding in the likelihood stops `nlminb()` just short of it. Where
+  the gradient check would not pass there, one Newton step in the other
+  parameters now finishes the fit, and the optimizer check says so. A fit cut
+  off at an iteration limit is left as it was.
 
 # illume 0.0.8.9003
 
