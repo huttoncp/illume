@@ -2,6 +2,15 @@
 
 ## illume 0.0.8.9003
 
+- (Draft wording, for Craig.) A fit whose dispersion is held at its
+  limit, such as a beta’s phi past 1e10, could fail its gradient and
+  optimizer checks although it was all but at the optimum: rounding in
+  the likelihood stops [`nlminb()`](https://rdrr.io/r/stats/nlminb.html)
+  just short of it. Where the gradient check would not pass there, one
+  Newton step in the other parameters now finishes the fit, and the
+  optimizer check says so. A fit cut off at an iteration limit is left
+  as it was.
+
 - [`ilm_data()`](https://huttoncp.github.io/illume/reference/ilm_data.md)
   is now exported, and
   [`ilm_is_reml()`](https://huttoncp.github.io/illume/reference/ilm_is_reml.md)
