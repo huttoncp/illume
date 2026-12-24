@@ -5,7 +5,8 @@
   checks although it was all but at the optimum: rounding in the likelihood
   stops `nlminb()` just short of it. Where the gradient check would not pass
   there, one Newton step in the other parameters now finishes the fit, and
-  the optimizer check says so.
+  the optimizer check says so. A fit cut off at an iteration limit is left as
+  it was.
 
 * `ilm_data()` is now exported, and `ilm_is_reml()` is new. `ilm_data(fit)`
   returns the rows a fit was made from, with the variables that transformed

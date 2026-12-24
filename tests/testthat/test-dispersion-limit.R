@@ -177,6 +177,10 @@ test_that("a held dispersion's stop is finished by one short Newton step", {
   expect_null(illume:::ilm_disp_polish(obj, o, pn,
                                        utils::modifyList(cb, list(flagged = character(0)))))
   expect_null(illume:::ilm_disp_polish(obj, c(o, nonfinite = TRUE), pn, cb))
+  ## nor where the optimiser was cut off with more to do
+  cut <- utils::modifyList(
+    o, list(message = "iteration limit reached without convergence (10)"))
+  expect_null(illume:::ilm_disp_polish(obj, cut, pn, cb))
 
   ## a long way off is not a stop to finish
   expect_null(illume:::ilm_disp_polish(obj, stopped(obj, c(0.02, 0.02)), pn, cb))

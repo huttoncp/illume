@@ -1540,14 +1540,17 @@ ilm_disp_flat <- function(obj, par, pn, cb, side = 1L) {
 ## smaller gradient and does not raise the objective past the flatness
 ## tolerance. Returns the optimiser's result moved to that point, or NULL to
 ## leave the fit as it was. A fit whose gradient passes is given nothing but
-## that one gradient evaluation.
+## that one gradient evaluation. A stop at the iteration or evaluation limit is
+## not one the noise made: the optimiser was cut off with more to do, the
+## checks should go on saying so, and no step is taken.
 ilm_polish_grad <- 1e-3  # the gradient check's line for OK
 ilm_polish_step <- 1e-2  # the longest step that only finishes a stop
 
 #' @keywords internal
 #' @noRd
 ilm_disp_polish <- function(obj, opt, pn, cb, side = 1L) {
-  if (!"dispersion" %in% cb$flagged || isTRUE(opt$nonfinite)) return(NULL)
+  if (!"dispersion" %in% cb$flagged || isTRUE(opt$nonfinite) ||
+      any(grepl("limit reached", opt$message, fixed = TRUE))) return(NULL)
   gr <- function(p) as.numeric(obj$gr(p))
   over <- function(g) !all(is.finite(g)) || max(abs(g), 0) > ilm_polish_grad
   g <- tryCatch(gr(opt$par), error = function(e) NA_real_)
