@@ -24,7 +24,16 @@ ilm_emmeans(
 - object:
 
   A fitted
-  [`ilm_model()`](https://huttoncp.github.io/illume/reference/ilm_model.md).
+  [`ilm_model()`](https://huttoncp.github.io/illume/reference/ilm_model.md),
+  or an
+  [`ilm_aov_ez()`](https://huttoncp.github.io/illume/reference/ilm_aov_ez.md)
+  result, whose companion mixed model is used. The means then come from
+  that model's single pooled error, not from the classical
+  stratum-specific error terms of the ANOVA table. The follow-ups of
+  [`ilm_aov_ez()`](https://huttoncp.github.io/illume/reference/ilm_aov_ez.md)
+  take their error from the participants' own scores unless
+  `ws_error = "pooled"`, so their standard errors match these only then;
+  the estimates always match.
 
 - specs:
 

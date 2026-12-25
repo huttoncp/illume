@@ -146,6 +146,8 @@ Factorial and repeated-measures designs, specified by naming columns
 rather than by writing a formula with an error term.
 
 - [`ilm_aov_ez()`](https://huttoncp.github.io/illume/reference/ilm_aov_ez.md)
+  [`print(`*`<ilm_aov_ez>`*`)`](https://huttoncp.github.io/illume/reference/ilm_aov_ez.md)
+  [`summary(`*`<ilm_aov_ez>`*`)`](https://huttoncp.github.io/illume/reference/ilm_aov_ez.md)
   : Factorial and repeated-measures ANOVA
 
 ## Inference and interpretation

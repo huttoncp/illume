@@ -15,7 +15,8 @@ ilm_trends(
   weights = c("equal", "proportional", "cells"),
   delta = NULL,
   level = 0.95,
-  df = "auto"
+  df = "auto",
+  poly_max = 2
 )
 ```
 
@@ -23,7 +24,9 @@ ilm_trends(
 
 - object:
 
-  A fitted `"ilm_model"` object.
+  A fitted `"ilm_model"` object, or an
+  [`ilm_aov_ez()`](https://huttoncp.github.io/illume/reference/ilm_aov_ez.md)
+  result, whose companion mixed model is used.
 
 - specs:
 
@@ -31,7 +34,18 @@ ilm_trends(
 
 - var:
 
-  The continuous predictor whose slope is wanted.
+  The continuous predictor whose slope is wanted. An ordered factor is
+  accepted too, and has trends in place of a slope: the orthogonal
+  polynomial contrasts of its means within each combination of the
+  levels of `specs`. The linear trend is the change per step between
+  equally spaced levels, higher trends are on the orthonormal scale, and
+  the levels are taken as equally spaced. The result is then a named
+  list of tables of class `"ilm_emm"`, one for each trend order
+  (`linear`, `quadratic`, ... up to `poly_max`), each with one row for
+  every combination of the levels of `specs`, so that
+  [`ilm_contrast()`](https://huttoncp.github.io/illume/reference/ilm_contrast.md)
+  on one of them, as on the slopes, gives that trend's differences
+  between groups. The p-values are unadjusted. `delta` is not used.
 
 - at:
 
@@ -68,6 +82,13 @@ ilm_trends(
   method named for a fit it does not apply to stops with the reason. A
   slope whose Satterthwaite df cannot be formed is tested as z, with a
   warning, and the printed header names it and why.
+
+- poly_max:
+
+  For an ordered `var`: the highest trend order, `Inf` (all k - 1 trends
+  of k levels) or a whole number of 1 or more. The default is 2, linear
+  and quadratic, as in
+  [`ilm_aov_ez()`](https://huttoncp.github.io/illume/reference/ilm_aov_ez.md).
 
 ## Value
 
@@ -132,8 +153,8 @@ tr                      # is each arm's slope different from zero?
 #>  ctl  -0.0058 0.0667 116   -0.0865  0.9312 -0.1379 0.1264
 #>  trt   0.5263 0.0667 116    7.8871  0.0000  0.3941 0.6585
 #> 
-#>   p-values above test each slope against ZERO. To test whether the
-#>   slopes DIFFER from one another, pass this to ilm_contrast().
+#>   p-values above test each slope against zero. To test whether the
+#>   slopes differ from one another, pass this to ilm_contrast().
 ilm_contrast(tr)        # do the two arms' slopes differ from each other?
 #> <ilm_contrast> 1 comparison(s), adjust = none 
 #>   t tests on residual df

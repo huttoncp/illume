@@ -180,12 +180,41 @@ same. It does not tell you which ones differ, and that is usually the
 finding.
 
 [`ilm_aov_ez()`](https://huttoncp.github.io/illume/reference/ilm_aov_ez.md)
-does this for you, for significant effects where there is something to
-compare. (A two-level factor is skipped: its F test *is* the
-comparison.)
+does this for you, for every significant effect where there is something
+to compare. (A main effect of a two-level factor is skipped: its F test
+*is* the comparison. An interaction of two-level factors is not, because
+its follow-up is each factor’s comparison at each level of the other.)
 
 For a **main effect**, it is the pairwise comparisons. For an
 **interaction**, it is something more useful.
+
+The examples in this section run on a small simulated study that is made
+here, so every output below is the one you get when you run it.
+Thirty-six people, twelve to each dose, are measured at three sessions,
+and the high dose pulls ahead as the sessions go on.
+
+``` r
+
+set.seed(2024)
+n <- 36
+fu <- expand.grid(id = factor(seq_len(n)),
+                  session = factor(c("pre", "mid", "post"),
+                                   levels = c("pre", "mid", "post")))
+fu$dose <- factor(rep(c("placebo", "low", "high"), each = n / 3),
+                  levels = c("placebo", "low", "high"))[as.integer(fu$id)]
+effect <- c(placebo = 0, low = 0.8, high = 2.6)
+step <- c(pre = 0, mid = 1, post = 2)
+fu$recall <- 50 + effect[as.character(fu$dose)] * step[as.character(fu$session)] +
+  rnorm(n, sd = 2)[as.integer(fu$id)] + rnorm(nrow(fu), sd = 1.2)
+
+a <- ilm_aov_ez("id", "recall", fu, between = "dose", within = "session",
+                verbose = FALSE)
+a$anova[c("effect", "num_df", "den_df", "F_value", "p_value")]
+#>         effect num_df den_df   F_value      p_value
+#> 1         dose      2     33  3.239235 5.194395e-02
+#> 2      session      2     66 21.108906 8.186365e-08
+#> 3 dose:session      4     66 14.273313 1.903575e-08
+```
 
 ### Interactions get simple effects, not every cell
 
@@ -195,41 +224,182 @@ asked.
 
 What takes an interaction apart is the **simple effect**: hold one
 factor still, compare the other. In both directions, because they are
-different questions.
+different questions. The follow-ups of a term are stored under its name,
+one set for each direction:
 
 ``` r
 
-a$posthoc[["dose:session"]]
+simple <- a$posthoc[["dose:session"]]
+names(simple)
+#> [1] "dose within each session" "session within each dose"
+simple[["dose within each session"]][["session = mid"]]
+#> <ilm_contrast> 3 comparison(s), adjust = max_t 
+#>   t tests on N - g df; each comparison's error is the pooled variance of
+#>   the participants' own scores for it
+#> 
+#>        contrast estimate   se df   lower upper   p_adj
+#>   low - placebo  -0.1664 1.07 33 -2.7969 2.464 0.98735
+#>  high - placebo   2.1199 1.07 33 -0.5105 4.750 0.13245
+#>      high - low   2.2863 1.07 33 -0.3441 4.917 0.09705
 ```
 
-      ~ dose within each session ~
-        [session = pre]
-           contrast estimate    se  lower upper  p_adj
-      low - placebo  -0.6298 0.724 -2.330 1.071 0.6625
-     high - placebo  -0.3525 0.724 -2.053 1.348 0.8810
-         high - low   0.2773 0.724 -1.423 1.978 0.9220
+Each session is a *block*, with its own family of comparisons, and the
+same is true of each dose in the other direction. All three sessions at
+a glance:
 
-        [session = mid]
-           contrast estimate    se   lower upper   p_adj
-      low - placebo   0.5744 0.724 -1.1268 2.276 0.71235
-     high - placebo   2.6469 0.724  0.9457 4.348 0.00045
-         high - low   2.0725 0.724  0.3714 3.774 0.01115
+``` r
 
-        [session = post]
-           contrast estimate    se   lower upper   p_adj
-      low - placebo    1.598 0.724 -0.1028 3.299 0.07065
-     high - placebo    5.382 0.724  3.6810 7.083 0.00000
-         high - low    3.784 0.724  2.0828 5.485 0.00000
+blocks <- simple[["dose within each session"]]
+do.call(rbind, lapply(names(blocks), function(b)
+  data.frame(block = b, as.data.frame(blocks[[b]])[c("contrast", "estimate", "se", "p_adj")])))
+#>            block       contrast   estimate       se   p_adj
+#> 1  session = pre  low - placebo -0.9705745 1.093794 0.65805
+#> 2  session = pre high - placebo -0.6794288 1.093794 0.81585
+#> 3  session = pre     high - low  0.2911457 1.093794 0.96200
+#> 4  session = mid  low - placebo -0.1664206 1.069685 0.98735
+#> 5  session = mid high - placebo  2.1199230 1.069685 0.13245
+#> 6  session = mid     high - low  2.2863436 1.069685 0.09705
+#> 7 session = post  low - placebo  0.4574423 1.029081 0.89885
+#> 8 session = post high - placebo  4.6550976 1.029081 0.00010
+#> 9 session = post     high - low  4.1976553 1.029081 0.00045
+```
 
 Read down the sessions and the finding writes itself: at **pre** the
 groups are indistinguishable, which is what randomisation should give
-you; by **mid** the high dose has separated from placebo; by **post**
-the separation is large and the doses are ordered. That is a
-dose-response emerging over time, and it is what the interaction was
-pointing at.
+you; by **mid** the high dose is ahead of the other two, though the
+adjusted p-values are still above 0.05; by **post** it is clearly ahead
+of both, and the low dose is still indistinguishable from placebo. That
+is a dose-response emerging over time, and it is what the interaction
+was pointing at.
 
 The other direction – how each dose group changes across sessions – is
-in the same object, below.
+the set `simple[["session within each dose"]]`.
+
+Each comparison takes its own error from the participants’ own scores
+for it. A comparison within participants – a difference between two
+sessions, a trend – is a t test on each person’s score for it, with the
+variance pooled across the dose groups, so it does not assume the
+sessions have equal variances and correlations, and its standard error
+differs from one comparison to the next. A comparison between
+participants is made the same way on each person’s mean, or on their
+score at one session. Pairwise comparisons between participants share
+one error and are adjusted by Tukey’s method; those within participants,
+and trends, by Holm’s. `ws_error = "pooled"` uses the mixed model’s
+single error instead, which gives every comparison the same standard
+error.
+
+### Two levels, three-way terms, and what `"auto"` leaves out
+
+A 2 × 2 interaction is followed up the same way: each factor’s
+comparison at each level of the other, in both directions. A three-way
+term gets each factor within every combination of the other two, and a
+four-way term the same with three held still. Each combination is a
+*block*, and the adjustment for multiple comparisons is made within a
+block.
+
+When a term and a term that contains it are both significant – A and
+A:B, or A:B and A:B:C – `"auto"` follows up the higher one only, and a
+note says which it left out. Name the other one to get it as well. Here
+session and the interaction are both significant, so the notes say that
+session was left out, and naming it brings its comparisons back:
+
+``` r
+
+a$notes[grepl("is significant too", a$notes)]
+#> [1] "session is significant too, but dose:session, which contains it, is followed up, so session is not followed up on its own. Name it in `posthoc` to follow it up."
+named <- ilm_aov_ez("id", "recall", fu, between = "dose", within = "session",
+                    posthoc = c("dose:session", "session"), verbose = FALSE)
+names(named$posthoc)
+#> [1] "dose:session" "session"
+```
+
+A name runs whether or not the term is significant, and the factors can
+be named in either order. `max_x_order` caps the number of factors in
+the terms `"auto"` follows up, `alpha` sets the threshold, and `adjust`
+picks how each block is adjusted: the default, `"holm"`, `"bonferroni"`,
+`"BH"` or `"none"`.
+
+### An ordered factor is followed up by its trends
+
+If a factor is **ordered** –
+[`ordered()`](https://rdrr.io/r/base/factor.html) in R, as for sessions,
+doses or education levels – the question is usually not which levels
+differ but how the means change across them.
+[`ilm_aov_ez()`](https://huttoncp.github.io/illume/reference/ilm_aov_ez.md)
+then gives the **trends**: the linear and quadratic components of the
+change, within each level of the other factors. The linear trend is the
+change per step between levels, taken as equally spaced; the quadratic
+is on the orthonormal scale, which has no natural unit. `poly_max` sets
+the highest order (the default is 2) and `ordinal_contrasts = "pairs"`
+goes back to pairwise comparisons.
+
+With an unordered factor as well – the treatment groups, say – there are
+three questions, and all three are stored: how the ordered factor
+changes within each group (its trends), whether the groups differ in
+those trends, and how the groups compare at each level of the ordered
+factor. The print shows the first two when the ordered factor varies
+within participants, as time does, and the first and third when it
+varies between them, as education does. `print(a, sets = "all")` shows
+all three.
+
+``` r
+
+fu$session <- ordered(fu$session, levels = c("pre", "mid", "post"))
+ordered_a <- ilm_aov_ez("id", "recall", fu, between = "dose", within = "session",
+                        posthoc = "dose:session", verbose = FALSE)
+trends <- ordered_a$posthoc[["dose:session"]]
+names(trends)
+#> [1] "dose within each session"              
+#> [2] "session trends within each dose"       
+#> [3] "dose differences in the session trends"
+trend_blocks <- trends[["session trends within each dose"]]
+do.call(rbind, lapply(names(trend_blocks), function(b)
+  data.frame(block = b, as.data.frame(trend_blocks[[b]])[c("contrast", "estimate", "se", "p_adj")])))
+#>            block  contrast    estimate        se        p_adj
+#> 1 dose = placebo    linear -0.16018350 0.2630314 1.000000e+00
+#> 2 dose = placebo quadratic -0.04637989 0.3591529 1.000000e+00
+#> 3     dose = low    linear  0.55382492 0.2630314 8.587320e-02
+#> 4     dose = low quadratic -0.11998340 0.3591529 7.404380e-01
+#> 5    dose = high    linear  2.50707970 0.2630314 1.061815e-10
+#> 6    dose = high quadratic -0.15422981 0.3591529 6.704036e-01
+```
+
+The first set is the trends within each dose; the second, whether the
+doses differ in them.
+[`ilm_trends()`](https://huttoncp.github.io/illume/reference/ilm_trends.md)
+gives the same trend estimates from the result of
+[`ilm_aov_ez()`](https://huttoncp.github.io/illume/reference/ilm_aov_ez.md),
+or from a model, for an ordered factor: one table for each trend order,
+with a row for each dose. It uses the mixed model’s single error, so its
+standard errors differ a little from the follow-ups’, which take each
+trend’s error from the participants’ own scores. Pass one table to
+[`ilm_contrast()`](https://huttoncp.github.io/illume/reference/ilm_contrast.md)
+to compare the doses in that trend:
+
+``` r
+
+tr <- ilm_trends(ordered_a, "dose", var = "session")
+tr$linear
+#> Estimated marginal linear trend of `session` within dose
+#>   averaged with equal weights; t tests on satterthwaite df
+#>     dose estimate     se df statistic p.value   lower  upper
+#>  placebo  -0.1602 0.2585 66   -0.6196  0.5377 -0.6764 0.3560
+#>      low   0.5538 0.2585 66    2.1422  0.0359  0.0376 1.0700
+#>     high   2.5071 0.2585 66    9.6972  0.0000  1.9909 3.0233
+#> 
+#>   p-values above test each trend against zero. To test whether the
+#>   groups differ in this trend, pass it to ilm_contrast().
+ilm_contrast(tr$linear)
+#> <ilm_contrast> 3 comparison(s), adjust = max_t 
+#>   t tests on satterthwaite df
+#> 
+#>        contrast estimate     se df   lower upper  p_adj
+#>   low - placebo    0.714 0.3656 66 -0.1629 1.591 0.1328
+#>  high - placebo    2.667 0.3656 66  1.7904 3.544 0.0000
+#>      high - low    1.953 0.3656 66  1.0764 2.830 0.0000
+#> 
+#>   Intervals hold jointly at 95% across all 3 comparisons.
+```
 
 ### “Significant in one group but not the other” is not an interaction
 
@@ -266,7 +436,7 @@ ilm_trends(f, "dose", var = "week")
          low   1.4538 0.2534 69.0001    5.7366  0.0000  0.9482 1.9594
         high   3.2071 0.2534 69.0001   12.6547  0.0000  2.7015 3.7127
 
-      p-values above test each slope against ZERO.
+      p-values above test each slope against zero.
 
 That answers “is anything happening in this arm?”. For “do the arms
 differ from each other?”, which is the different question, pass it on:

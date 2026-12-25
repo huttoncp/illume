@@ -24,7 +24,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">illume</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.8.9003</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.8.9004</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -240,11 +240,37 @@ is the honest alternative to adjusting a broken test.</p>
 <p>An F test with three or more levels tells you the means are not all
 the same. It does not tell you which ones differ, and that is usually
 the finding.</p>
-<p><code><a href="../reference/ilm_aov_ez.html">ilm_aov_ez()</a></code> does this for you, for significant effects
-where there is something to compare. (A two-level factor is skipped: its
-F test <em>is</em> the comparison.)</p>
+<p><code><a href="../reference/ilm_aov_ez.html">ilm_aov_ez()</a></code> does this for you, for every significant
+effect where there is something to compare. (A main effect of a
+two-level factor is skipped: its F test <em>is</em> the comparison. An
+interaction of two-level factors is not, because its follow-up is each
+factor’s comparison at each level of the other.)</p>
 <p>For a <strong>main effect</strong>, it is the pairwise comparisons.
 For an <strong>interaction</strong>, it is something more useful.</p>
+<p>The examples in this section run on a small simulated study that is
+made here, so every output below is the one you get when you run it.
+Thirty-six people, twelve to each dose, are measured at three sessions,
+and the high dose pulls ahead as the sessions go on.</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2024</span><span class="op">)</span></span>
+<span><span class="va">n</span> <span class="op">&lt;-</span> <span class="fl">36</span></span>
+<span><span class="va">fu</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/expand.grid.html" class="external-link">expand.grid</a></span><span class="op">(</span>id <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="va">n</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>                  session <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"pre"</span>, <span class="st">"mid"</span>, <span class="st">"post"</span><span class="op">)</span>,</span>
+<span>                                   levels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"pre"</span>, <span class="st">"mid"</span>, <span class="st">"post"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">fu</span><span class="op">$</span><span class="va">dose</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"placebo"</span>, <span class="st">"low"</span>, <span class="st">"high"</span><span class="op">)</span>, each <span class="op">=</span> <span class="va">n</span> <span class="op">/</span> <span class="fl">3</span><span class="op">)</span>,</span>
+<span>                  levels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"placebo"</span>, <span class="st">"low"</span>, <span class="st">"high"</span><span class="op">)</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">as.integer</a></span><span class="op">(</span><span class="va">fu</span><span class="op">$</span><span class="va">id</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="va">effect</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>placebo <span class="op">=</span> <span class="fl">0</span>, low <span class="op">=</span> <span class="fl">0.8</span>, high <span class="op">=</span> <span class="fl">2.6</span><span class="op">)</span></span>
+<span><span class="va">step</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>pre <span class="op">=</span> <span class="fl">0</span>, mid <span class="op">=</span> <span class="fl">1</span>, post <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="va">fu</span><span class="op">$</span><span class="va">recall</span> <span class="op">&lt;-</span> <span class="fl">50</span> <span class="op">+</span> <span class="va">effect</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">fu</span><span class="op">$</span><span class="va">dose</span><span class="op">)</span><span class="op">]</span> <span class="op">*</span> <span class="va">step</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">fu</span><span class="op">$</span><span class="va">session</span><span class="op">)</span><span class="op">]</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span>, sd <span class="op">=</span> <span class="fl">2</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">as.integer</a></span><span class="op">(</span><span class="va">fu</span><span class="op">$</span><span class="va">id</span><span class="op">)</span><span class="op">]</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">fu</span><span class="op">)</span>, sd <span class="op">=</span> <span class="fl">1.2</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">a</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ilm_aov_ez.html">ilm_aov_ez</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"recall"</span>, <span class="va">fu</span>, between <span class="op">=</span> <span class="st">"dose"</span>, within <span class="op">=</span> <span class="st">"session"</span>,</span>
+<span>                verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="va">a</span><span class="op">$</span><span class="va">anova</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"effect"</span>, <span class="st">"num_df"</span>, <span class="st">"den_df"</span>, <span class="st">"F_value"</span>, <span class="st">"p_value"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;         effect num_df den_df   F_value      p_value</span></span>
+<span><span class="co">#&gt; 1         dose      2     33  3.239235 5.194395e-02</span></span>
+<span><span class="co">#&gt; 2      session      2     66 21.108906 8.186365e-08</span></span>
+<span><span class="co">#&gt; 3 dose:session      4     66 14.273313 1.903575e-08</span></span></code></pre></div>
 <div class="section level3">
 <h3 id="interactions-get-simple-effects-not-every-cell">Interactions get simple effects, not every cell<a class="anchor" aria-label="anchor" href="#interactions-get-simple-effects-not-every-cell"></a>
 </h3>
@@ -253,35 +279,160 @@ Most of those pairs change both factors at once, and answer nothing you
 asked.</p>
 <p>What takes an interaction apart is the <strong>simple
 effect</strong>: hold one factor still, compare the other. In both
-directions, because they are different questions.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">a</span><span class="op">$</span><span class="va">posthoc</span><span class="op">[[</span><span class="st">"dose:session"</span><span class="op">]</span><span class="op">]</span></span></code></pre></div>
-<pre><code>  ~ dose within each session ~
-    [session = pre]
-       contrast estimate    se  lower upper  p_adj
-  low - placebo  -0.6298 0.724 -2.330 1.071 0.6625
- high - placebo  -0.3525 0.724 -2.053 1.348 0.8810
-     high - low   0.2773 0.724 -1.423 1.978 0.9220
-
-    [session = mid]
-       contrast estimate    se   lower upper   p_adj
-  low - placebo   0.5744 0.724 -1.1268 2.276 0.71235
- high - placebo   2.6469 0.724  0.9457 4.348 0.00045
-     high - low   2.0725 0.724  0.3714 3.774 0.01115
-
-    [session = post]
-       contrast estimate    se   lower upper   p_adj
-  low - placebo    1.598 0.724 -0.1028 3.299 0.07065
- high - placebo    5.382 0.724  3.6810 7.083 0.00000
-     high - low    3.784 0.724  2.0828 5.485 0.00000</code></pre>
+directions, because they are different questions. The follow-ups of a
+term are stored under its name, one set for each direction:</p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">simple</span> <span class="op">&lt;-</span> <span class="va">a</span><span class="op">$</span><span class="va">posthoc</span><span class="op">[[</span><span class="st">"dose:session"</span><span class="op">]</span><span class="op">]</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">simple</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] "dose within each session" "session within each dose"</span></span>
+<span><span class="va">simple</span><span class="op">[[</span><span class="st">"dose within each session"</span><span class="op">]</span><span class="op">]</span><span class="op">[[</span><span class="st">"session = mid"</span><span class="op">]</span><span class="op">]</span></span>
+<span><span class="co">#&gt; &lt;ilm_contrast&gt; 3 comparison(s), adjust = max_t </span></span>
+<span><span class="co">#&gt;   t tests on N - g df; each comparison's error is the pooled variance of</span></span>
+<span><span class="co">#&gt;   the participants' own scores for it</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;        contrast estimate   se df   lower upper   p_adj</span></span>
+<span><span class="co">#&gt;   low - placebo  -0.1664 1.07 33 -2.7969 2.464 0.98735</span></span>
+<span><span class="co">#&gt;  high - placebo   2.1199 1.07 33 -0.5105 4.750 0.13245</span></span>
+<span><span class="co">#&gt;      high - low   2.2863 1.07 33 -0.3441 4.917 0.09705</span></span></code></pre></div>
+<p>Each session is a <em>block</em>, with its own family of comparisons,
+and the same is true of each dose in the other direction. All three
+sessions at a glance:</p>
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">blocks</span> <span class="op">&lt;-</span> <span class="va">simple</span><span class="op">[[</span><span class="st">"dose within each session"</span><span class="op">]</span><span class="op">]</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">blocks</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">b</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>block <span class="op">=</span> <span class="va">b</span>, <span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">blocks</span><span class="op">[[</span><span class="va">b</span><span class="op">]</span><span class="op">]</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"contrast"</span>, <span class="st">"estimate"</span>, <span class="st">"se"</span>, <span class="st">"p_adj"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt;            block       contrast   estimate       se   p_adj</span></span>
+<span><span class="co">#&gt; 1  session = pre  low - placebo -0.9705745 1.093794 0.65805</span></span>
+<span><span class="co">#&gt; 2  session = pre high - placebo -0.6794288 1.093794 0.81585</span></span>
+<span><span class="co">#&gt; 3  session = pre     high - low  0.2911457 1.093794 0.96200</span></span>
+<span><span class="co">#&gt; 4  session = mid  low - placebo -0.1664206 1.069685 0.98735</span></span>
+<span><span class="co">#&gt; 5  session = mid high - placebo  2.1199230 1.069685 0.13245</span></span>
+<span><span class="co">#&gt; 6  session = mid     high - low  2.2863436 1.069685 0.09705</span></span>
+<span><span class="co">#&gt; 7 session = post  low - placebo  0.4574423 1.029081 0.89885</span></span>
+<span><span class="co">#&gt; 8 session = post high - placebo  4.6550976 1.029081 0.00010</span></span>
+<span><span class="co">#&gt; 9 session = post     high - low  4.1976553 1.029081 0.00045</span></span></code></pre></div>
 <p>Read down the sessions and the finding writes itself: at
 <strong>pre</strong> the groups are indistinguishable, which is what
-randomisation should give you; by <strong>mid</strong> the high dose has
-separated from placebo; by <strong>post</strong> the separation is large
-and the doses are ordered. That is a dose-response emerging over time,
-and it is what the interaction was pointing at.</p>
+randomisation should give you; by <strong>mid</strong> the high dose is
+ahead of the other two, though the adjusted p-values are still above
+0.05; by <strong>post</strong> it is clearly ahead of both, and the low
+dose is still indistinguishable from placebo. That is a dose-response
+emerging over time, and it is what the interaction was pointing at.</p>
 <p>The other direction – how each dose group changes across sessions –
-is in the same object, below.</p>
+is the set <code>simple[["session within each dose"]]</code>.</p>
+<p>Each comparison takes its own error from the participants’ own scores
+for it. A comparison within participants – a difference between two
+sessions, a trend – is a t test on each person’s score for it, with the
+variance pooled across the dose groups, so it does not assume the
+sessions have equal variances and correlations, and its standard error
+differs from one comparison to the next. A comparison between
+participants is made the same way on each person’s mean, or on their
+score at one session. Pairwise comparisons between participants share
+one error and are adjusted by Tukey’s method; those within participants,
+and trends, by Holm’s. <code>ws_error = "pooled"</code> uses the mixed
+model’s single error instead, which gives every comparison the same
+standard error.</p>
+</div>
+<div class="section level3">
+<h3 id="two-levels-three-way-terms-and-what-auto-leaves-out">Two levels, three-way terms, and what <code>"auto"</code> leaves
+out<a class="anchor" aria-label="anchor" href="#two-levels-three-way-terms-and-what-auto-leaves-out"></a>
+</h3>
+<p>A 2 × 2 interaction is followed up the same way: each factor’s
+comparison at each level of the other, in both directions. A three-way
+term gets each factor within every combination of the other two, and a
+four-way term the same with three held still. Each combination is a
+<em>block</em>, and the adjustment for multiple comparisons is made
+within a block.</p>
+<p>When a term and a term that contains it are both significant – A and
+A:B, or A:B and A:B:C – <code>"auto"</code> follows up the higher one
+only, and a note says which it left out. Name the other one to get it as
+well. Here session and the interaction are both significant, so the
+notes say that session was left out, and naming it brings its
+comparisons back:</p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">a</span><span class="op">$</span><span class="va">notes</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"is significant too"</span>, <span class="va">a</span><span class="op">$</span><span class="va">notes</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt; [1] "session is significant too, but dose:session, which contains it, is followed up, so session is not followed up on its own. Name it in `posthoc` to follow it up."</span></span>
+<span><span class="va">named</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ilm_aov_ez.html">ilm_aov_ez</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"recall"</span>, <span class="va">fu</span>, between <span class="op">=</span> <span class="st">"dose"</span>, within <span class="op">=</span> <span class="st">"session"</span>,</span>
+<span>                    posthoc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"dose:session"</span>, <span class="st">"session"</span><span class="op">)</span>, verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">named</span><span class="op">$</span><span class="va">posthoc</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] "dose:session" "session"</span></span></code></pre></div>
+<p>A name runs whether or not the term is significant, and the factors
+can be named in either order. <code>max_x_order</code> caps the number
+of factors in the terms <code>"auto"</code> follows up,
+<code>alpha</code> sets the threshold, and <code>adjust</code> picks how
+each block is adjusted: the default, <code>"holm"</code>,
+<code>"bonferroni"</code>, <code>"BH"</code> or <code>"none"</code>.</p>
+</div>
+<div class="section level3">
+<h3 id="an-ordered-factor-is-followed-up-by-its-trends">An ordered factor is followed up by its trends<a class="anchor" aria-label="anchor" href="#an-ordered-factor-is-followed-up-by-its-trends"></a>
+</h3>
+<p>If a factor is <strong>ordered</strong> – <code><a href="https://rdrr.io/r/base/factor.html" class="external-link">ordered()</a></code> in
+R, as for sessions, doses or education levels – the question is usually
+not which levels differ but how the means change across them.
+<code><a href="../reference/ilm_aov_ez.html">ilm_aov_ez()</a></code> then gives the <strong>trends</strong>: the
+linear and quadratic components of the change, within each level of the
+other factors. The linear trend is the change per step between levels,
+taken as equally spaced; the quadratic is on the orthonormal scale,
+which has no natural unit. <code>poly_max</code> sets the highest order
+(the default is 2) and <code>ordinal_contrasts = "pairs"</code> goes
+back to pairwise comparisons.</p>
+<p>With an unordered factor as well – the treatment groups, say – there
+are three questions, and all three are stored: how the ordered factor
+changes within each group (its trends), whether the groups differ in
+those trends, and how the groups compare at each level of the ordered
+factor. The print shows the first two when the ordered factor varies
+within participants, as time does, and the first and third when it
+varies between them, as education does.
+<code>print(a, sets = "all")</code> shows all three.</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fu</span><span class="op">$</span><span class="va">session</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">ordered</a></span><span class="op">(</span><span class="va">fu</span><span class="op">$</span><span class="va">session</span>, levels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"pre"</span>, <span class="st">"mid"</span>, <span class="st">"post"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">ordered_a</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ilm_aov_ez.html">ilm_aov_ez</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"recall"</span>, <span class="va">fu</span>, between <span class="op">=</span> <span class="st">"dose"</span>, within <span class="op">=</span> <span class="st">"session"</span>,</span>
+<span>                        posthoc <span class="op">=</span> <span class="st">"dose:session"</span>, verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="va">trends</span> <span class="op">&lt;-</span> <span class="va">ordered_a</span><span class="op">$</span><span class="va">posthoc</span><span class="op">[[</span><span class="st">"dose:session"</span><span class="op">]</span><span class="op">]</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">trends</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] "dose within each session"              </span></span>
+<span><span class="co">#&gt; [2] "session trends within each dose"       </span></span>
+<span><span class="co">#&gt; [3] "dose differences in the session trends"</span></span>
+<span><span class="va">trend_blocks</span> <span class="op">&lt;-</span> <span class="va">trends</span><span class="op">[[</span><span class="st">"session trends within each dose"</span><span class="op">]</span><span class="op">]</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">trend_blocks</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">b</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>block <span class="op">=</span> <span class="va">b</span>, <span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">trend_blocks</span><span class="op">[[</span><span class="va">b</span><span class="op">]</span><span class="op">]</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"contrast"</span>, <span class="st">"estimate"</span>, <span class="st">"se"</span>, <span class="st">"p_adj"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt;            block  contrast    estimate        se        p_adj</span></span>
+<span><span class="co">#&gt; 1 dose = placebo    linear -0.16018350 0.2630314 1.000000e+00</span></span>
+<span><span class="co">#&gt; 2 dose = placebo quadratic -0.04637989 0.3591529 1.000000e+00</span></span>
+<span><span class="co">#&gt; 3     dose = low    linear  0.55382492 0.2630314 8.587320e-02</span></span>
+<span><span class="co">#&gt; 4     dose = low quadratic -0.11998340 0.3591529 7.404380e-01</span></span>
+<span><span class="co">#&gt; 5    dose = high    linear  2.50707970 0.2630314 1.061815e-10</span></span>
+<span><span class="co">#&gt; 6    dose = high quadratic -0.15422981 0.3591529 6.704036e-01</span></span></code></pre></div>
+<p>The first set is the trends within each dose; the second, whether the
+doses differ in them. <code><a href="../reference/ilm_trends.html">ilm_trends()</a></code> gives the same trend
+estimates from the result of <code><a href="../reference/ilm_aov_ez.html">ilm_aov_ez()</a></code>, or from a model,
+for an ordered factor: one table for each trend order, with a row for
+each dose. It uses the mixed model’s single error, so its standard
+errors differ a little from the follow-ups’, which take each trend’s
+error from the participants’ own scores. Pass one table to
+<code><a href="../reference/ilm_contrast.html">ilm_contrast()</a></code> to compare the doses in that trend:</p>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">tr</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ilm_trends.html">ilm_trends</a></span><span class="op">(</span><span class="va">ordered_a</span>, <span class="st">"dose"</span>, var <span class="op">=</span> <span class="st">"session"</span><span class="op">)</span></span>
+<span><span class="va">tr</span><span class="op">$</span><span class="va">linear</span></span>
+<span><span class="co">#&gt; Estimated marginal linear trend of `session` within dose</span></span>
+<span><span class="co">#&gt;   averaged with equal weights; t tests on satterthwaite df</span></span>
+<span><span class="co">#&gt;     dose estimate     se df statistic p.value   lower  upper</span></span>
+<span><span class="co">#&gt;  placebo  -0.1602 0.2585 66   -0.6196  0.5377 -0.6764 0.3560</span></span>
+<span><span class="co">#&gt;      low   0.5538 0.2585 66    2.1422  0.0359  0.0376 1.0700</span></span>
+<span><span class="co">#&gt;     high   2.5071 0.2585 66    9.6972  0.0000  1.9909 3.0233</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;   p-values above test each trend against zero. To test whether the</span></span>
+<span><span class="co">#&gt;   groups differ in this trend, pass it to ilm_contrast().</span></span>
+<span><span class="fu"><a href="../reference/ilm_contrast.html">ilm_contrast</a></span><span class="op">(</span><span class="va">tr</span><span class="op">$</span><span class="va">linear</span><span class="op">)</span></span>
+<span><span class="co">#&gt; &lt;ilm_contrast&gt; 3 comparison(s), adjust = max_t </span></span>
+<span><span class="co">#&gt;   t tests on satterthwaite df</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;        contrast estimate     se df   lower upper  p_adj</span></span>
+<span><span class="co">#&gt;   low - placebo    0.714 0.3656 66 -0.1629 1.591 0.1328</span></span>
+<span><span class="co">#&gt;  high - placebo    2.667 0.3656 66  1.7904 3.544 0.0000</span></span>
+<span><span class="co">#&gt;      high - low    1.953 0.3656 66  1.0764 2.830 0.0000</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;   Intervals hold jointly at 95% across all 3 comparisons.</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="significant-in-one-group-but-not-the-other-is-not-an-interaction">“Significant in one group but not the other” is not an
@@ -305,7 +456,7 @@ comparison is in front of you.</p>
 – and you want to know whether the <em>slope</em> differs by group.
 ANOVA cannot do that: it needs levels. This is what
 <code><a href="../reference/ilm_trends.html">ilm_trends()</a></code> is for.</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">f</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ilm_model.html">ilm_model</a></span><span class="op">(</span><span class="va">recall</span> <span class="op">~</span> <span class="va">dose</span> <span class="op">*</span> <span class="va">week</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">|</span> <span class="va">id</span><span class="op">)</span>, data <span class="op">=</span> <span class="va">d</span>,</span>
 <span>               family <span class="op">=</span> <span class="st">"gaussian"</span>, reml <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/ilm_trends.html">ilm_trends</a></span><span class="op">(</span><span class="va">f</span>, <span class="st">"dose"</span>, var <span class="op">=</span> <span class="st">"week"</span><span class="op">)</span></span></code></pre></div>
@@ -316,11 +467,11 @@ ANOVA cannot do that: it needs levels. This is what
      low   1.4538 0.2534 69.0001    5.7366  0.0000  0.9482 1.9594
     high   3.2071 0.2534 69.0001   12.6547  0.0000  2.7015 3.7127
 
-  p-values above test each slope against ZERO.</code></pre>
+  p-values above test each slope against zero.</code></pre>
 <p>That answers “is anything happening in this arm?”. For “do the arms
 differ from each other?”, which is the different question, pass it
 on:</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/ilm_contrast.html">ilm_contrast</a></span><span class="op">(</span><span class="fu"><a href="../reference/ilm_trends.html">ilm_trends</a></span><span class="op">(</span><span class="va">f</span>, <span class="st">"dose"</span>, var <span class="op">=</span> <span class="st">"week"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <pre><code>       contrast estimate     se  lower upper  p_adj
   low - placebo    1.114 0.3584 0.2715 1.956 0.0045
@@ -334,7 +485,7 @@ either direction.</p>
 </h2>
 <p>A covariate is a numeric variable you want to adjust for. Add it by
 name:</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/ilm_aov_ez.html">ilm_aov_ez</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"recall"</span>, <span class="va">d</span>, between <span class="op">=</span> <span class="st">"dose"</span>, within <span class="op">=</span> <span class="st">"session"</span>,</span>
 <span>           covariate <span class="op">=</span> <span class="st">"baseline"</span><span class="op">)</span></span></code></pre></div>
 <pre><code>           effect num_df den_df    F_value         ges      p_value
@@ -380,12 +531,12 @@ dropped.</p>
 lost fifteen, the analysis is being done on a self-selected subset – the
 people who came back – and that is a different study from the one you
 ran. A mixed model uses everyone’s available data:</p>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/ilm_aov_ez.html">ilm_aov_ez</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"recall"</span>, <span class="va">d</span>, between <span class="op">=</span> <span class="st">"dose"</span>, within <span class="op">=</span> <span class="st">"session"</span>,</span>
 <span>           engine <span class="op">=</span> <span class="st">"mixed"</span><span class="op">)</span></span></code></pre></div>
 <p>That translates your specification into the right model formula,
 which you can see and check:</p>
-<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">a</span><span class="op">$</span><span class="va">formula</span></span>
 <span><span class="co">#&gt; recall ~ dose * session + (1 | id)</span></span></code></pre></div>
 </div>

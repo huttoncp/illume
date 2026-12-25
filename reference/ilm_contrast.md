@@ -17,10 +17,12 @@ ilm_contrast(
   object,
   method = c("pairwise", "trt.vs.ctrl", "poly"),
   ref = NULL,
-  adjust = c("max_t", "bonferroni", "none"),
+  adjust = c("max_t", "bonferroni", "holm", "BH", "none"),
   level = 0.95,
   nsim = 20000L,
   seed = 1L,
+  poly_max = Inf,
+  trend_scale = c("orthonormal", "per_step"),
   ...
 )
 ```
@@ -50,7 +52,7 @@ ilm_contrast(
 
 - adjust:
 
-  `"max_t"`, `"bonferroni"` or `"none"`.
+  `"max_t"`, `"bonferroni"`, `"holm"`, `"BH"` or `"none"`.
 
 - level:
 
@@ -63,6 +65,23 @@ ilm_contrast(
 - seed:
 
   Random seed for that simulation.
+
+- poly_max:
+
+  For `method = "poly"`: the highest trend order to estimate, `Inf` (the
+  default: all k - 1 trends of k levels) or a whole number of 1 or more.
+  The print says when higher orders were left out.
+
+- trend_scale:
+
+  For `method = "poly"`: `"orthonormal"` (the default, the columns of
+  [`stats::contr.poly()`](https://rdrr.io/r/stats/contrast.html)) or
+  `"per_step"`. With `"per_step"` the linear trend is the change per
+  step between equally spaced levels, the slope of the means on 1, 2,
+  ..., k, so that two levels give the difference of the two means and
+  three give half the difference of the ends. Trends of higher order
+  stay orthonormal: they have no natural unit. Either way the levels are
+  taken as equally spaced.
 
 ## Value
 
@@ -94,6 +113,14 @@ design Tukey is exact for.
 `"bonferroni"` is the conservative fallback and `"none"` is there for
 comparisons chosen in advance. With a single contrast there is nothing
 to adjust and the column reads `"none"` whatever was asked.
+
+`"holm"` and `"BH"` (Benjamini and Hochberg's false discovery rate)
+adjust the p-values by
+[`stats::p.adjust()`](https://rdrr.io/r/stats/p.adjust.html) within the
+call. Neither has a joint interval of its own, so the intervals are
+labelled: under `"holm"` they are Bonferroni's, so that an interval that
+excludes 0 is always a comparison Holm's method also finds significant,
+and under `"BH"` they are unadjusted. The print says which.
 
 ## See also
 

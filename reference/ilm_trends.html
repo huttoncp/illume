@@ -11,7 +11,7 @@ interaction between a factor and a covariate apart."><meta property="og:image" c
 
     <a class="navbar-brand me-2" href="../index.html">illume</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.8.9003</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.8.9004</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -68,7 +68,8 @@ interaction between a factor and a covariate apart.</p>
 <span>  weights <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"equal"</span>, <span class="st">"proportional"</span>, <span class="st">"cells"</span><span class="op">)</span>,</span>
 <span>  delta <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  level <span class="op">=</span> <span class="fl">0.95</span>,</span>
-<span>  df <span class="op">=</span> <span class="st">"auto"</span></span>
+<span>  df <span class="op">=</span> <span class="st">"auto"</span>,</span>
+<span>  poly_max <span class="op">=</span> <span class="fl">2</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -77,7 +78,8 @@ interaction between a factor and a covariate apart.</p>
 
 
 <dl><dt id="arg-object">object<a class="anchor" aria-label="anchor" href="#arg-object"></a></dt>
-<dd><p>A fitted <code>"ilm_model"</code> object.</p></dd>
+<dd><p>A fitted <code>"ilm_model"</code> object, or an <code><a href="ilm_aov_ez.html">ilm_aov_ez()</a></code> result,
+whose companion mixed model is used.</p></dd>
 
 
 <dt id="arg-specs">specs<a class="anchor" aria-label="anchor" href="#arg-specs"></a></dt>
@@ -85,7 +87,17 @@ interaction between a factor and a covariate apart.</p>
 
 
 <dt id="arg-var">var<a class="anchor" aria-label="anchor" href="#arg-var"></a></dt>
-<dd><p>The continuous predictor whose slope is wanted.</p></dd>
+<dd><p>The continuous predictor whose slope is wanted. An ordered
+factor is accepted too, and has trends in place of a slope: the
+orthogonal polynomial contrasts of its means within each combination of
+the levels of <code>specs</code>. The linear trend is the change per step between
+equally spaced levels, higher trends are on the orthonormal scale, and the
+levels are taken as equally spaced. The result is then a named list of
+tables of class <code>"ilm_emm"</code>, one for each trend order
+(<code>linear</code>, <code>quadratic</code>, ... up to <code>poly_max</code>), each with one row for every
+combination of the levels of <code>specs</code>, so that <code><a href="ilm_contrast.html">ilm_contrast()</a></code> on one of
+them, as on the slopes, gives that trend's differences between groups.
+The p-values are unadjusted. <code>delta</code> is not used.</p></dd>
 
 
 <dt id="arg-at">at<a class="anchor" aria-label="anchor" href="#arg-at"></a></dt>
@@ -120,6 +132,12 @@ terms, and a z test otherwise. A method named for a fit it does
 not apply to stops with the reason. A slope whose Satterthwaite df
 cannot be formed is tested as z, with a warning, and the printed header
 names it and why.</p></dd>
+
+
+<dt id="arg-poly-max">poly_max<a class="anchor" aria-label="anchor" href="#arg-poly-max"></a></dt>
+<dd><p>For an ordered <code>var</code>: the highest trend order, <code>Inf</code> (all
+k - 1 trends of k levels) or a whole number of 1 or more. The default is 2,
+linear and quadratic, as in <code><a href="ilm_aov_ez.html">ilm_aov_ez()</a></code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -179,8 +197,8 @@ apart.</p></div>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  ctl  -0.0058 0.0667 116   -0.0865  0.9312 -0.1379 0.1264</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  trt   0.5263 0.0667 116    7.8871  0.0000  0.3941 0.6585</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   p-values above test each slope against ZERO. To test whether the</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   slopes DIFFER from one another, pass this to ilm_contrast().</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   p-values above test each slope against zero. To test whether the</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   slopes differ from one another, pass this to ilm_contrast().</span>
 <span class="r-in"><span><span class="fu"><a href="ilm_contrast.html">ilm_contrast</a></span><span class="op">(</span><span class="va">tr</span><span class="op">)</span>        <span class="co"># do the two arms' slopes differ from each other?</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;ilm_contrast&gt; 1 comparison(s), adjust = none </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   t tests on residual df</span>

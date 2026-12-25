@@ -9,7 +9,7 @@ multiplicity adjustment."><meta property="og:image" content="https://huttoncp.gi
 
     <a class="navbar-brand me-2" href="../index.html">illume</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.8.9003</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.8.9004</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -67,10 +67,12 @@ multiplicity adjustment.</p>
 <span>  <span class="va">object</span>,</span>
 <span>  method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"pairwise"</span>, <span class="st">"trt.vs.ctrl"</span>, <span class="st">"poly"</span><span class="op">)</span>,</span>
 <span>  ref <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  adjust <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"max_t"</span>, <span class="st">"bonferroni"</span>, <span class="st">"none"</span><span class="op">)</span>,</span>
+<span>  adjust <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"max_t"</span>, <span class="st">"bonferroni"</span>, <span class="st">"holm"</span>, <span class="st">"BH"</span>, <span class="st">"none"</span><span class="op">)</span>,</span>
 <span>  level <span class="op">=</span> <span class="fl">0.95</span>,</span>
 <span>  nsim <span class="op">=</span> <span class="fl">20000L</span>,</span>
 <span>  seed <span class="op">=</span> <span class="fl">1L</span>,</span>
+<span>  poly_max <span class="op">=</span> <span class="cn">Inf</span>,</span>
+<span>  trend_scale <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"orthonormal"</span>, <span class="st">"per_step"</span><span class="op">)</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -99,7 +101,7 @@ the levels are ordered and equally spaced.</p></dd>
 
 
 <dt id="arg-adjust">adjust<a class="anchor" aria-label="anchor" href="#arg-adjust"></a></dt>
-<dd><p><code>"max_t"</code>, <code>"bonferroni"</code> or <code>"none"</code>.</p></dd>
+<dd><p><code>"max_t"</code>, <code>"bonferroni"</code>, <code>"holm"</code>, <code>"BH"</code> or <code>"none"</code>.</p></dd>
 
 
 <dt id="arg-level">level<a class="anchor" aria-label="anchor" href="#arg-level"></a></dt>
@@ -112,6 +114,22 @@ the levels are ordered and equally spaced.</p></dd>
 
 <dt id="arg-seed">seed<a class="anchor" aria-label="anchor" href="#arg-seed"></a></dt>
 <dd><p>Random seed for that simulation.</p></dd>
+
+
+<dt id="arg-poly-max">poly_max<a class="anchor" aria-label="anchor" href="#arg-poly-max"></a></dt>
+<dd><p>For <code>method = "poly"</code>: the highest trend order to estimate,
+<code>Inf</code> (the default: all k - 1 trends of k levels) or a whole number of 1
+or more. The print says when higher orders were left out.</p></dd>
+
+
+<dt id="arg-trend-scale">trend_scale<a class="anchor" aria-label="anchor" href="#arg-trend-scale"></a></dt>
+<dd><p>For <code>method = "poly"</code>: <code>"orthonormal"</code> (the default,
+the columns of <code><a href="https://rdrr.io/r/stats/contrast.html" class="external-link">stats::contr.poly()</a></code>) or <code>"per_step"</code>. With <code>"per_step"</code>
+the linear trend is the change per step between equally spaced levels, the
+slope of the means on 1, 2, ..., k, so that two levels give the
+difference of the two means and three give half the difference of the
+ends. Trends of higher order stay orthonormal: they have no natural unit.
+Either way the levels are taken as equally spaced.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -141,6 +159,12 @@ rather than bootstrapped. This is the same construction
 <p><code>"bonferroni"</code> is the conservative fallback and <code>"none"</code> is there for
 comparisons chosen in advance. With a single contrast there is nothing to
 adjust and the column reads <code>"none"</code> whatever was asked.</p>
+<p><code>"holm"</code> and <code>"BH"</code> (Benjamini and Hochberg's false discovery rate) adjust
+the p-values by <code><a href="https://rdrr.io/r/stats/p.adjust.html" class="external-link">stats::p.adjust()</a></code> within the call. Neither has a joint
+interval of its own, so the intervals are labelled: under <code>"holm"</code> they are
+Bonferroni's, so that an interval that excludes 0 is always a comparison
+Holm's method also finds significant, and under <code>"BH"</code> they are unadjusted.
+The print says which.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

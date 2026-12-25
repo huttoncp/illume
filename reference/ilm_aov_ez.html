@@ -15,7 +15,7 @@ sphericity correction where one is needed."><meta property="og:image" content="h
 
     <a class="navbar-brand me-2" href="../index.html">illume</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.8.9003</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.8.9004</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -80,8 +80,19 @@ sphericity correction where one is needed.</p>
 <span>  posthoc <span class="op">=</span> <span class="st">"auto"</span>,</span>
 <span>  alpha <span class="op">=</span> <span class="fl">0.05</span>,</span>
 <span>  correction <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"auto"</span>, <span class="st">"GG"</span>, <span class="st">"HF"</span>, <span class="st">"none"</span><span class="op">)</span>,</span>
+<span>  max_x_order <span class="op">=</span> <span class="cn">Inf</span>,</span>
+<span>  poly_max <span class="op">=</span> <span class="fl">2</span>,</span>
+<span>  ordinal_contrasts <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"poly"</span>, <span class="st">"pairs"</span><span class="op">)</span>,</span>
+<span>  ws_error <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"contrast"</span>, <span class="st">"pooled"</span><span class="op">)</span>,</span>
+<span>  adjust <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"default"</span>, <span class="st">"holm"</span>, <span class="st">"bonferroni"</span>, <span class="st">"BH"</span>, <span class="st">"none"</span><span class="op">)</span>,</span>
 <span>  verbose <span class="op">=</span> <span class="cn">TRUE</span></span>
-<span><span class="op">)</span></span></code></pre></div>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S3 method for class 'ilm_aov_ez'</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">x</span>, digits <span class="op">=</span> <span class="fl">3</span>, sets <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"default"</span>, <span class="st">"all"</span><span class="op">)</span>, <span class="va">...</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S3 method for class 'ilm_aov_ez'</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">object</span>, digits <span class="op">=</span> <span class="fl">3</span>, sets <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"default"</span>, <span class="st">"all"</span><span class="op">)</span>, <span class="va">...</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -136,14 +147,26 @@ Defaults to the mean, with a message saying it happened.</p></dd>
 
 
 <dt id="arg-posthoc">posthoc<a class="anchor" aria-label="anchor" href="#arg-posthoc"></a></dt>
-<dd><p>Follow a significant effect with pairwise comparisons.
-<code>"auto"</code> does it for significant effects involving a factor with three or
-more levels; <code>FALSE</code> never does; a character vector names effects.</p></dd>
+<dd><p>Follow a significant effect with comparisons. <code>"auto"</code> does
+it for each term whose p-value is below <code>alpha</code>, except a main effect of a
+two-level factor (its F test is the comparison), and except a term that a
+followed-up term of more factors contains: with A, A:B and A:B:C all
+significant, only A:B:C is followed up, and a note names the others.
+<code>TRUE</code> is the same as <code>"auto"</code>. <code>FALSE</code> never does. A character vector
+names terms, as <code>"A:B"</code> with the factors' names in any order; a named term
+is followed up whatever its p-value and order, and a name that is not a
+term is refused with the list of terms.</p>
+<p>A term's follow-ups are its simple effects: each factor of the term in
+turn, compared within every combination of the levels of the others, so
+that a 2 x 2 interaction gets each factor's comparison at each level of
+the other, in both directions. A main effect gets its pairwise
+comparisons. A term with a covariate gets the covariate's slope at each
+level of the factor, and the differences between them.</p></dd>
 
 
 <dt id="arg-alpha">alpha<a class="anchor" aria-label="anchor" href="#arg-alpha"></a></dt>
-<dd><p>Threshold for deciding what <code>posthoc</code> follows up, and for
-flagging sphericity.</p></dd>
+<dd><p>Threshold, a number between 0 and 1, for deciding what
+<code>posthoc</code> follows up, and for flagging sphericity.</p></dd>
 
 
 <dt id="arg-correction">correction<a class="anchor" aria-label="anchor" href="#arg-correction"></a></dt>
@@ -152,15 +175,101 @@ flagging sphericity.</p></dd>
 <code>"HF"</code>, or <code>"none"</code>.</p></dd>
 
 
+<dt id="arg-max-x-order">max_x_order<a class="anchor" aria-label="anchor" href="#arg-max-x-order"></a></dt>
+<dd><p>The largest number of factors in a term that
+<code>posthoc = "auto"</code> follows up: <code>Inf</code> (the default, no cap) or a whole
+number of 2 or more. A term named in <code>posthoc</code> is not capped. When a term
+is over the cap, the lower-order terms it contains are followed up in its
+place.</p></dd>
+
+
+<dt id="arg-poly-max">poly_max<a class="anchor" aria-label="anchor" href="#arg-poly-max"></a></dt>
+<dd><p>The highest trend order the follow-ups of an ordered factor
+estimate: <code>Inf</code> (all k - 1 trends of k levels) or a whole number of 1 or
+more. The default is 2, the linear and quadratic trends. When it leaves
+higher trends out, a note says so.</p></dd>
+
+
+<dt id="arg-ordinal-contrasts">ordinal_contrasts<a class="anchor" aria-label="anchor" href="#arg-ordinal-contrasts"></a></dt>
+<dd><p><code>"poly"</code> (the default) follows up a factor that R
+marks as ordered by its trends, the orthogonal polynomial contrasts of
+its means across its levels, whatever contrasts the factor carries (a
+note says so when it carries others; <code><a href="ilm_emmeans.html">ilm_emmeans()</a></code> and <code><a href="ilm_contrast.html">ilm_contrast()</a></code>
+take any). The linear trend is the change per step between equally
+spaced levels; higher trends are on the orthonormal scale, which has no
+natural unit; the levels are taken as equally spaced. An ordered factor
+crossed with an unordered one gets its trends within each level of the
+unordered factor, the unordered factor's pairwise differences in each of
+those trends, and the unordered factor's pairwise comparisons within each
+level of the ordered one; two ordered factors get their trend-by-trend
+products as well. All are stored. The print shows the first two sets when
+the ordered factor is within subjects and the first and third when it is
+between, and <code>sets = "all"</code> shows every set. <code>"pairs"</code> treats ordered
+factors as unordered.</p></dd>
+
+
+<dt id="arg-ws-error">ws_error<a class="anchor" aria-label="anchor" href="#arg-ws-error"></a></dt>
+<dd><p>The error of the follow-up comparisons. <code>"contrast"</code> (the
+default) takes each comparison's error from the participants' own scores
+for it – a person's trend score, difference score or mean – with the
+variance pooled across the between-participants groups, on N - g df
+(N participants, g groups). It assumes nothing about the covariance of the
+within-participants cells, so it needs no sphericity correction.
+<code>"pooled"</code> uses the companion mixed model's single pooled error instead
+(compound symmetry, Satterthwaite's df). With <code>engine = "mixed"</code>, or with
+a covariate in the design, which a participant's score does not adjust
+for, the follow-ups come from the mixed model, and a note says so. The
+follow-ups' estimates are the same either way; their standard errors,
+df and p-values are not.</p></dd>
+
+
+<dt id="arg-adjust">adjust<a class="anchor" aria-label="anchor" href="#arg-adjust"></a></dt>
+<dd><p>How the follow-up p-values are adjusted, within each block of
+comparisons (one combination of the levels of the factors held still):
+<code>"default"</code> (the single-step studentized maximum, which is Tukey's method
+on pairwise comparisons that share one error, and Holm's method for
+trends, for the differences and products of trends, and for pairwise
+comparisons that each have an error of their own, as those within
+participants do under <code>ws_error = "contrast"</code>), <code>"holm"</code>, <code>"bonferroni"</code>, <code>"BH"</code> or
+<code>"none"</code>; as in <code><a href="ilm_contrast.html">ilm_contrast()</a></code>. Intervals follow the adjustment where
+it has one: Holm's p-values come with Bonferroni's intervals, and
+Benjamini and Hochberg's with unadjusted ones, as each print says.</p></dd>
+
+
 <dt id="arg-verbose">verbose<a class="anchor" aria-label="anchor" href="#arg-verbose"></a></dt>
 <dd><p>Narrate the checks.</p></dd>
+
+
+<dt id="arg-x-object">x, object<a class="anchor" aria-label="anchor" href="#arg-x-object"></a></dt>
+<dd><p>An <code>ilm_aov_ez()</code> result, for <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code>.
+<code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> shows the table, the sphericity
+tests that could be made, the follow-up comparisons and the notes;
+<code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> shows the same with the sphericity table in full, with the
+correction each effect's reported p-value used. It also shows each
+effect's sums of squares and partial eta squared, beside the generalized
+eta squared.</p></dd>
+
+
+<dt id="arg-digits">digits<a class="anchor" aria-label="anchor" href="#arg-digits"></a></dt>
+<dd><p>Digits shown by <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code>.</p></dd>
+
+
+<dt id="arg-sets">sets<a class="anchor" aria-label="anchor" href="#arg-sets"></a></dt>
+<dd><p><code>"default"</code> (the sets of follow-up comparisons a term's factors
+call for, as <code>ordinal_contrasts</code> describes) or <code>"all"</code> (every set that was
+stored), for <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code>.</p></dd>
+
+
+<dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
+<dd><p>Not used.</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>An object of class <code>"ilm_aov_ez"</code>: <code>anova</code> (the table),
 <code>sphericity</code>, <code>fit</code> (the companion <code><a href="ilm_model.html">ilm_model()</a></code>), <code>posthoc</code>, <code>notes</code>,
-and the design.</p>
+and the design. <code><a href="ilm_emmeans.html">ilm_emmeans()</a></code> and <code><a href="ilm_trends.html">ilm_trends()</a></code> accept it and use
+<code>fit</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="what-it-reports-and-why-not-just-a-mixed-model">What it reports, and why not just a mixed model<a class="anchor" aria-label="anchor" href="#what-it-reports-and-why-not-just-a-mixed-model"></a></h2>
@@ -250,68 +359,74 @@ with a continuous predictor.</p></div>
 <span class="r-out co"><span class="r-pr">#&gt;</span>      time 0.997 0.968 0.997  1</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  grp:time 0.997 0.968 0.997  1</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Pairwise comparisons:</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> -- time --</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;ilm_contrast&gt; 3 comparison(s), adjust = max_t </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   t tests on satterthwaite df</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  contrast estimate     se df  lower upper   p_adj</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     2 - 1   0.8775 0.2762 44 0.2069 1.548 0.00735</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     3 - 1   2.1202 0.2762 44 1.4495 2.791 0.00000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     3 - 2   1.2427 0.2762 44 0.5720 1.913 0.00010</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   Intervals hold jointly at 95% across all 3 comparisons.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Follow-up comparisons:</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> -- grp:time --</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   ~ grp within each time ~</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     [time = 1]</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;ilm_contrast&gt; 1 comparison(s), adjust = none </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   t tests on satterthwaite df</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   t tests on N - g df; each comparison's error is the pooled variance of</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   the participants' own scores for it</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   contrast estimate    se    df lower upper     p_adj</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  trt - ctl     2.62 0.504 50.02 1.607 3.632 3.744e-06</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   contrast estimate     se df lower upper    p_adj</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  trt - ctl     2.62 0.5393 22 1.501 3.738 7.45e-05</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     [time = 2]</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;ilm_contrast&gt; 1 comparison(s), adjust = none </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   t tests on satterthwaite df</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   t tests on N - g df; each comparison's error is the pooled variance of</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   the participants' own scores for it</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   contrast estimate    se    df lower upper     p_adj</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  trt - ctl    5.133 0.504 50.02  4.12 6.145 8.646e-14</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   contrast estimate     se df lower upper     p_adj</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  trt - ctl    5.133 0.3772 22 4.351 5.915 3.427e-12</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     [time = 3]</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;ilm_contrast&gt; 1 comparison(s), adjust = none </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   t tests on satterthwaite df</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   t tests on N - g df; each comparison's error is the pooled variance of</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   the participants' own scores for it</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   contrast estimate    se    df lower upper     p_adj</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  trt - ctl     7.03 0.504 50.02 6.018 8.042 7.239e-19</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   contrast estimate     se df lower upper     p_adj</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  trt - ctl     7.03 0.5736 22  5.84  8.22 2.648e-11</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   ~ time within each grp ~</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     [grp = ctl]</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;ilm_contrast&gt; 3 comparison(s), adjust = max_t </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   t tests on satterthwaite df</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;ilm_contrast&gt; 3 comparison(s), adjust = holm </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   t tests on N - g df; each comparison's error is the pooled variance of</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   the participants' own scores for it</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  contrast estimate     se df   lower  upper  p_adj</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     2 - 1 -0.37908 0.3906 44 -1.3276 0.5694 0.6010</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     3 - 1 -0.08503 0.3906 44 -1.0335 0.8635 0.9749</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     3 - 2  0.29406 0.3906 44 -0.6544 1.2426 0.7401</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   Intervals hold jointly at 95% across all 3 comparisons.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  contrast estimate     se df  lower  upper p_adj</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     2 - 1 -0.37908 0.3969 22 -1.408 0.6494     1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     3 - 1 -0.08503 0.3797 22 -1.069 0.8988     1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     3 - 2  0.29406 0.3948 22 -0.729 1.3172     1</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     [grp = trt]</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;ilm_contrast&gt; 3 comparison(s), adjust = max_t </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   t tests on satterthwaite df</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;ilm_contrast&gt; 3 comparison(s), adjust = holm </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   t tests on N - g df; each comparison's error is the pooled variance of</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   the participants' own scores for it</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  contrast estimate     se df lower upper p_adj</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     2 - 1    2.134 0.3906 44 1.189 3.079     0</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     3 - 1    4.325 0.3906 44 3.381 5.270     0</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     3 - 2    2.191 0.3906 44 1.247 3.136     0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  contrast estimate     se df lower upper     p_adj</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     2 - 1    2.134 0.3969 22 1.106 3.163 2.814e-05</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     3 - 1    4.325 0.3797 22 3.342 5.309 3.214e-10</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     3 - 2    2.191 0.3948 22 1.168 3.214 2.814e-05</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   Intervals hold jointly at 95% across all 3 comparisons.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   p_adj is Holm's. The intervals are Bonferroni's, at 95% within each block;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   one that excludes 0 is always a comparison Holm's method also finds significant.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Notes:</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   * pairwise comparisons computed for: time, grp:time. These come from the    mixed model, so they use all the data and a single pooled error; they    are not the classical stratum-specific error terms.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   * time is significant too, but grp:time, which contains it, is followed</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     up, so time is not followed up on its own. Name it in `posthoc` to</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     follow it up.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   * follow-up comparisons computed for: grp:time. Each comparison's error</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     comes from the participants' own scores for it, with their variance</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     pooled across the between-participants groups, on N - g df; it assumes</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     nothing about the covariance of the within-participants cells. ws_error</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     = "pooled" uses the mixed model's single pooled error instead. Within</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     each block of comparisons, pairwise comparisons between participants</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     share one error and are adjusted by the single-step studentized</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     maximum, which is Tukey's method; comparisons within participants,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     trends, and the differences and products of trends each have an error</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     of their own and are adjusted by Holm's method, with Bonferroni</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     intervals. A block of one comparison is not adjusted.</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

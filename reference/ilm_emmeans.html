@@ -11,7 +11,7 @@ happens to be first."><meta property="og:image" content="https://huttoncp.github
 
     <a class="navbar-brand me-2" href="../index.html">illume</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.8.9003</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.8.9004</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -77,7 +77,13 @@ happens to be first.</p>
 
 
 <dl><dt id="arg-object">object<a class="anchor" aria-label="anchor" href="#arg-object"></a></dt>
-<dd><p>A fitted <code><a href="ilm_model.html">ilm_model()</a></code>.</p></dd>
+<dd><p>A fitted <code><a href="ilm_model.html">ilm_model()</a></code>, or an <code><a href="ilm_aov_ez.html">ilm_aov_ez()</a></code> result, whose
+companion mixed model is used. The means then
+come from that model's single pooled error, not from the classical
+stratum-specific error terms of the ANOVA table. The follow-ups of
+<code><a href="ilm_aov_ez.html">ilm_aov_ez()</a></code> take their error from the participants' own scores unless
+<code>ws_error = "pooled"</code>, so their standard errors match these only then;
+the estimates always match.</p></dd>
 
 
 <dt id="arg-specs">specs<a class="anchor" aria-label="anchor" href="#arg-specs"></a></dt>
