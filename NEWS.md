@@ -1,12 +1,96 @@
-# illume 0.0.8.9003
+# illume 0.0.8.9004
 
-* (Draft wording, for Craig.) A fit whose dispersion is held at its limit,
-  such as a beta's phi past 1e10, could fail its gradient and optimizer
-  checks although it was all but at the optimum: rounding in the likelihood
-  stops `nlminb()` just short of it. Where the gradient check would not pass
-  there, one Newton step in the other parameters now finishes the fit, and
-  the optimizer check says so. A fit cut off at an iteration limit is left as
-  it was.
+* `ilm_aov_ez()` follows up every significant interaction, however few levels
+  its factors have. Before, a term none of whose factors had three levels got
+  nothing, so a 2 x 2 interaction was reported without a follow-up. Now each factor of the term is compared within
+  every combination of the levels of the others, for a term of any order: a
+  three-way term used to get every pairwise comparison of its cells, and now
+  gets those simple effects. A main effect of a two-level factor is still not
+  followed up, because its F test is the comparison.
+  * When a significant term is contained in a significant term of more
+    factors that is followed up (A in A:B, or A:B in A:B:C), only the higher
+    term is followed up and a note names the lower. Before, both were. Name
+    the lower term in `posthoc` to follow it up as well.
+  * New `max_x_order` (the most factors in a term that `"auto"` follows up;
+    `Inf` by default) and `adjust` (how each block of comparisons is
+    adjusted: `"default"`, the single-step studentized maximum as before,
+    `"holm"`, `"bonferroni"`, `"BH"` or `"none"`).
+  * `alpha` is now checked: a number between 0 and 1. A name in `posthoc` that
+    is not a term is now an error that lists the terms; it was skipped without
+    a word. A follow-up that cannot be made is now a warning and a note naming
+    the term and the error; it was dropped without a word. `posthoc = TRUE`
+    now means `"auto"`; it used to follow up nothing, without a word.
+  * `summary()` of an `ilm_aov_ez()` result is new. Its notes, and `print()`'s,
+    now print one wrapped line to a line; they used to run together.
+
+* `ilm_aov_ez()` follows up an ordered factor by its trends. Before, a factor
+  that R marks as ordered was followed up by pairwise comparisons like any
+  other; `ordinal_contrasts = "pairs"` gives
+  that back. The trends are the orthogonal polynomial contrasts of the
+  factor's means across its levels, within each combination of the levels of
+  the other factors of the term. The linear trend is the change per step
+  between equally spaced levels, higher trends are on the orthonormal scale,
+  which has no natural unit, and the levels are taken as equally spaced. A
+  main effect of an ordered factor of three or more levels gets its trends
+  in place of its pairwise comparisons.
+  * An ordered factor with an unordered one also gets the unordered factor's
+    pairwise differences in each trend, and two ordered factors get their
+    trend-by-trend products. Every set is stored; the print shows the sets
+    that suit whether the ordered factor is within or between subjects, and
+    `sets = "all"` (a new argument of `print()` and `summary()`) shows them
+    all.
+  * New `poly_max` (the highest trend order: 2, linear and quadratic, by
+    default; `Inf` gives them all) and `ordinal_contrasts` (`"poly"` or
+    `"pairs"`). A note says when `poly_max` left higher trends out, and when
+    an ordered factor carries contrasts of its own, which the follow-ups do
+    not use. Trends and their differences and products are adjusted within
+    each block by Holm's method unless `adjust` says otherwise.
+  * `ilm_trends()` takes an ordered factor as `var` and gives its trends, as a
+    named list of `ilm_emm` tables, one for each trend order, each with a row
+    for every combination of the levels of `specs`. `ilm_contrast()` on one of
+    them gives that trend's differences between groups. `ilm_contrast()`
+    gains `poly_max` and `trend_scale` (`"orthonormal"`, as before, or
+    `"per_step"`) for `method = "poly"`; with neither, its output is as it
+    was.
+
+* The follow-ups of `ilm_aov_ez()` now take each comparison's error from the
+  participants' own scores for it. Before, every follow-up used the companion mixed model's single pooled error, which
+  assumes the within-participants cells have equal variances and equal
+  covariances. Now a comparison within participants, such as a trend or the
+  difference between two times, is a t test on each person's score for it,
+  with the variance pooled across the between-participants groups, on N - g
+  degrees of freedom; a comparison between participants is made the same way
+  on each person's mean, or on their score at one level of a within factor.
+  The estimates do not change. The standard errors, df and p-values do, most
+  where the within-participants variances or correlations differ.
+  `ws_error = "pooled"` gives the old error back. With `engine = "mixed"`, or
+  with a covariate in the design, which a score does not adjust for, the
+  follow-ups still come from the mixed model, and a note says so.
+  * Comparisons within participants now each have an error of their own, so
+    their default adjustment is Holm's method, where it was Tukey's method on
+    a pooled error. Pairwise comparisons between participants still share
+    one error and are adjusted by the studentized maximum, which is Tukey's
+    method.
+  * `ilm_emmeans()` and `ilm_trends()` on an `ilm_aov_ez()` result use the
+    mixed model's error, so their standard errors match the follow-ups' only
+    under `ws_error = "pooled"`. The estimates always match.
+
+* `ilm_contrast()` takes `adjust = "holm"` and `adjust = "BH"`. Holm's p-values
+  come with Bonferroni's intervals, so that an interval that excludes zero is
+  always a comparison Holm's method finds significant; Benjamini and
+  Hochberg's come with unadjusted intervals, since a false-discovery-rate
+  adjustment has no simultaneous interval. The print says which. `ilm_emmeans()`
+  and `ilm_trends()` also accept an `ilm_aov_ez()` result, and use its
+  companion mixed model.
+
+* A fit whose dispersion is held at its limit, such as a beta's phi past 1e10,
+  could fail its gradient and optimizer checks although it was all but at the
+  optimum: rounding in the likelihood stops `nlminb()` just short of it. Where
+  the gradient check would not pass there, one Newton step in the other
+  parameters now finishes the fit, and the optimizer check says so. A fit cut
+  off at an iteration limit is left as it was.
+
+# illume 0.0.8.9003
 
 * `ilm_data()` is now exported, and `ilm_is_reml()` is new. `ilm_data(fit)`
   returns the rows a fit was made from, with the variables that transformed

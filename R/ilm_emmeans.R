@@ -181,7 +181,13 @@ ilm_emm_avg <- function(mm, g, specs, w) {
 #' centre is also conditional on the group rather than population-averaged --
 #' [ilm_ame()] is the population-averaged quantity.
 #'
-#' @param object A fitted [ilm_model()].
+#' @param object A fitted [ilm_model()], or an [ilm_aov_ez()] result, whose
+#'   companion mixed model is used. The means then
+#'   come from that model's single pooled error, not from the classical
+#'   stratum-specific error terms of the ANOVA table. The follow-ups of
+#'   [ilm_aov_ez()] take their error from the participants' own scores unless
+#'   `ws_error = "pooled"`, so their standard errors match these only then;
+#'   the estimates always match.
 #' @param specs Variables to keep, as a character vector. Everything else is
 #'   averaged over or held at its mean.
 #' @param at Named list fixing particular values, for instance
@@ -219,6 +225,7 @@ ilm_emmeans <- function(object, specs, at = NULL,
                         type = c("link", "response"), level = 0.95,
                         per = NULL, df = "auto") {
   weights <- match.arg(weights); type <- match.arg(type)
+  object <- ilm_aov_as_fit(object, "marginal means")
   if (!inherits(object, "ilm_model"))
     stop("`object` must be a fitted ilm_model, not ", class(object)[1],
          call. = FALSE)
@@ -511,7 +518,8 @@ print.ilm_emm <- function(x, ...) {
 ## Build the contrast matrix for a named scheme.
 #' @keywords internal
 #' @noRd
-ilm_contrast_matrix <- function(lab, method, ref = NULL) {
+ilm_contrast_matrix <- function(lab, method, ref = NULL, poly_max = Inf,
+                                trend_scale = "orthonormal") {
   k <- length(lab)
   if (k < 2L)
     stop("at least 2 marginal means are needed to contrast them", call. = FALSE)
@@ -538,7 +546,30 @@ ilm_contrast_matrix <- function(lab, method, ref = NULL) {
   P <- stats::contr.poly(k)
   C <- t(P)
   rownames(C) <- colnames(P)
+  ## the first `poly_max` trends, and at most k - 1 of them
+  C <- C[seq_len(min(k - 1L, poly_max)), , drop = FALSE]
+  if (identical(trend_scale, "per_step")) {
+    ## the linear trend as the change per step between equally spaced levels:
+    ## the slope of the means on 1, 2, ..., k. The orthonormal linear contrast
+    ## is this slope times the square root of the sum of squares of the
+    ## centred positions, which is why 3 levels give (m3 - m1) / sqrt(2) on
+    ## one scale and (m3 - m1) / 2 on the other.
+    x <- seq_len(k) - (k + 1) / 2
+    C[1L, ] <- x / sum(x^2)
+  }
   C
+}
+
+## `poly_max` is `Inf` or a whole number of 1 or more; "all" is not accepted
+#' @keywords internal
+#' @noRd
+ilm_check_poly_max <- function(poly_max) {
+  if (!(is.numeric(poly_max) && length(poly_max) == 1L && !is.na(poly_max) &&
+        ((is.infinite(poly_max) && poly_max > 0) ||
+         (poly_max == floor(poly_max) && poly_max >= 1))))
+    stop("`poly_max` must be `Inf` or a whole number of 1 or more, not ",
+         paste(deparse(poly_max), collapse = ""), call. = FALSE)
+  invisible(poly_max)
 }
 
 #' Compare estimated marginal means
@@ -560,11 +591,28 @@ ilm_contrast_matrix <- function(lab, method, ref = NULL) {
 #' comparisons chosen in advance. With a single contrast there is nothing to
 #' adjust and the column reads `"none"` whatever was asked.
 #'
+#' `"holm"` and `"BH"` (Benjamini and Hochberg's false discovery rate) adjust
+#' the p-values by [stats::p.adjust()] within the call. Neither has a joint
+#' interval of its own, so the intervals are labelled: under `"holm"` they are
+#' Bonferroni's, so that an interval that excludes 0 is always a comparison
+#' Holm's method also finds significant, and under `"BH"` they are unadjusted.
+#' The print says which.
+#'
 #' @param object An [ilm_emmeans()] result.
 #' @param method `"pairwise"`, `"trt.vs.ctrl"` or `"poly"`. The last assumes
 #'   the levels are ordered and equally spaced.
 #' @param ref Reference level for `"trt.vs.ctrl"`.
-#' @param adjust `"max_t"`, `"bonferroni"` or `"none"`.
+#' @param adjust `"max_t"`, `"bonferroni"`, `"holm"`, `"BH"` or `"none"`.
+#' @param poly_max For `method = "poly"`: the highest trend order to estimate,
+#'   `Inf` (the default: all k - 1 trends of k levels) or a whole number of 1
+#'   or more. The print says when higher orders were left out.
+#' @param trend_scale For `method = "poly"`: `"orthonormal"` (the default,
+#'   the columns of [stats::contr.poly()]) or `"per_step"`. With `"per_step"`
+#'   the linear trend is the change per step between equally spaced levels, the
+#'   slope of the means on 1, 2, ..., k, so that two levels give the
+#'   difference of the two means and three give half the difference of the
+#'   ends. Trends of higher order stay orthonormal: they have no natural unit.
+#'   Either way the levels are taken as equally spaced.
 #' @param level Confidence level for the family.
 #' @param nsim Draws used to find the studentized-maximum critical value.
 #' @param seed Random seed for that simulation.
@@ -602,10 +650,18 @@ ilm_contrast.default <- function(object, ...)
 ilm_contrast.ilm_emm <- function(object,
                                  method = c("pairwise", "trt.vs.ctrl", "poly"),
                                  ref = NULL,
-                                 adjust = c("max_t", "bonferroni", "none"),
-                                 level = 0.95, nsim = 20000L, seed = 1L, ...) {
+                                 adjust = c("max_t", "bonferroni", "holm", "BH",
+                                            "none"),
+                                 level = 0.95, nsim = 20000L, seed = 1L,
+                                 poly_max = Inf,
+                                 trend_scale = c("orthonormal", "per_step"),
+                                 ...) {
   ilm_rng_restore(seed)                  # the user's random stream, put back on exit
   method <- match.arg(method); adjust <- match.arg(adjust)
+  if (method != "poly" && (!missing(poly_max) || !missing(trend_scale)))
+    stop("`poly_max` and `trend_scale` are for method = \"poly\"", call. = FALSE)
+  ilm_check_poly_max(poly_max)
+  trend_scale <- match.arg(trend_scale)
   sp <- attr(object, "specs")
   ## cell weights average each group over its own covariate mix, so a
   ## difference between two of them is not an adjusted comparison
@@ -620,18 +676,42 @@ ilm_contrast.ilm_emm <- function(object,
     apply(as.data.frame(object)[sp], 1L, paste, collapse = " ") else
       rep("overall", nrow(object))
   grp <- attr(object, "category")
-  C <- if (is.null(grp)) ilm_contrast_matrix(lab, method, ref) else {
+  C <- if (is.null(grp)) ilm_contrast_matrix(lab, method, ref, poly_max,
+                                             trend_scale) else {
     ## a multinomial: the same comparisons among the groups, within each
     ## category, and never across categories
     do.call(rbind, lapply(unique(grp), function(k) {
       r <- which(grp == k)
-      Ck <- ilm_contrast_matrix(lab[r], method, ref)
+      Ck <- ilm_contrast_matrix(lab[r], method, ref, poly_max, trend_scale)
       M <- matrix(0, nrow(Ck), length(grp))
       M[, r] <- Ck
       rownames(M) <- paste0(k, ": ", rownames(Ck))
       M
     }))
   }
+  res <- ilm_contrast_core(object, C, adjust, level, nsim, seed)
+  ## what a non-default call changed is said on the object; the default call
+  ## returns what it always has
+  if (method == "poly") {
+    if (identical(trend_scale, "per_step")) attr(res, "trend_scale") <- trend_scale
+    k <- if (is.null(grp)) length(lab) else length(lab[grp == grp[1L]])
+    if (k - 1L > poly_max) {
+      attr(res, "poly_omitted") <- k - 1L - poly_max
+      attr(res, "poly_levels") <- k
+    }
+  }
+  res
+}
+
+## The estimates, intervals and adjustment of a given set of contrasts `C` of
+## the means in `object`: what ilm_contrast() does once it has the contrasts,
+## and what the follow-ups of ilm_aov_ez() call with contrasts of their own
+## (the differences between groups in a trend, the trend-by-trend products).
+#' @keywords internal
+#' @noRd
+ilm_contrast_core <- function(object, C, adjust, level = 0.95, nsim = 20000L,
+                              seed = 1L) {
+  ilm_rng_restore(seed)
   Vem <- attr(object, "V")
   ## The marginal means on the LINK scale, whatever the print showed -- except
   ## for a multinomial, whose means carry the scale they were asked for: a
@@ -642,11 +722,29 @@ ilm_contrast.ilm_emm <- function(object,
     est0 <- as.numeric(attr(object, "L") %*% stats::coef(attr(object, "object")))
   est <- as.numeric(C %*% est0)
   Vc <- C %*% Vem %*% t(C)
-  se <- sqrt(pmax(diag(Vc), 0))
-  m <- length(est)
   fit <- attr(object, "object")
   ddf <- ilm_contrast_df(object, fit, C)
-  df <- as.numeric(ddf)
+  ilm_contrast_finish(rownames(C), est, Vc, as.numeric(ddf), adjust, level,
+                      nsim, seed, type = attr(object, "type"),
+                      family = attr(object, "family"),
+                      weights = attr(object, "weights"),
+                      df_method = attr(ddf, "method"),
+                      df_fallback = attr(ddf, "fallback"))
+}
+
+## From the estimates of a set of contrasts, their covariance and their df:
+## the tests, the adjustment and the intervals. Shared by the contrasts of
+## marginal means and by the follow-ups of ilm_aov_ez() that take their error
+## from the participants' own scores.
+#' @keywords internal
+#' @noRd
+ilm_contrast_finish <- function(labels, est, Vc, df, adjust, level = 0.95,
+                                nsim = 20000L, seed = 1L, type = NULL,
+                                family = NULL, weights = NULL,
+                                df_method = NULL, df_fallback = NULL) {
+  ilm_rng_restore(seed)
+  se <- sqrt(pmax(diag(Vc), 0))
+  m <- length(est)
   if (m == 1L) adjust <- "none"
 
   tstat <- ifelse(se > 0, est / se, 0)
@@ -680,18 +778,29 @@ ilm_contrast.ilm_emm <- function(object,
   } else if (adjust == "bonferroni") {
     crit <- stats::qt(1 - (1 - level) / (2 * m), df)
     padj <- pmin(1, m * praw)
+  } else if (adjust == "holm") {
+    ## Holm has no interval of its own. Bonferroni's are the ones that agree
+    ## with it: an interval that excludes 0 is always a Holm rejection, which
+    ## the unadjusted interval cannot promise.
+    crit <- stats::qt(1 - (1 - level) / (2 * m), df)
+    padj <- stats::p.adjust(praw, "holm")
+  } else if (adjust == "BH") {
+    ## a false-discovery-rate adjustment has no simultaneous interval, so the
+    ## intervals stay unadjusted, and the print says so
+    padj <- stats::p.adjust(praw, "BH")
   }
+  interval <- switch(adjust, max_t = "joint", bonferroni = "bonferroni",
+                     holm = "bonferroni", "unadjusted")
 
-  out <- data.frame(contrast = rownames(C), estimate = est, se = se, df = df,
+  out <- data.frame(contrast = labels, estimate = est, se = se, df = df,
                     lower = est - crit * se, upper = est + crit * se,
                     p_value = praw, p_adj = padj, adjust = adjust,
                     n_contrasts = m, stringsAsFactors = FALSE)
   rownames(out) <- NULL
   structure(out, class = c("ilm_contrast", "data.frame"),
-            level = level, type = attr(object, "type"),
-            family = attr(object, "family"), weights = attr(object, "weights"),
-            df_method = attr(ddf, "method"),
-            df_fallback = attr(ddf, "fallback"))
+            level = level, interval = interval, type = type,
+            family = family, weights = weights, df_method = df_method,
+            df_fallback = df_fallback)
 }
 
 ## The df of each contrast, by the method the means or slopes were tested
@@ -725,12 +834,53 @@ print.ilm_contrast <- function(x, ...) {
     cat(ilm_wrap(ilm_df_words(attr(x, "df_method"), attr(x, "df_fallback"),
                               what = "contrast"), indent = "  "), "\n", sep = "")
   cat("\n")
+  ## a set that is the interaction itself (two levels of each factor) shows the
+  ## estimate and interval only: its p-value is the interaction's, in the table
+  itx <- isTRUE(attr(x, "interaction"))
   d <- as.data.frame(x)[, intersect(c("contrast", "estimate", "se", "df",
-                                      "lower", "upper", "p_adj"), names(x))]
+                                      "lower", "upper", if (!itx) "p_adj"),
+                                    names(x))]
   print(d, row.names = FALSE, digits = 4)
-  if (x$adjust[1] == "max_t")
-    cat("\n  Intervals hold jointly at",
-        sprintf("%.0f%%", 100 * attr(x, "level")),
-        "across all", nrow(x), "comparisons.\n")
+  if (itx)
+    cat("\n  This is the interaction itself, so it has no p-value of its own:",
+        "its t squared is\n  the interaction's F test in the table.\n")
+  ## what the adjustment, the scale and the omitted orders mean; the follow-ups
+  ## of ilm_aov_ez() leave it to the set's own print, which says it once
+  if (!isTRUE(attr(x, "terse")))
+    for (s in ilm_contrast_notes(x)) cat("\n", s, "\n", sep = "")
   invisible(x)
+}
+
+## The lines a printed contrast carries under its table: what its intervals
+## are, the scale of its trends, and what was left out. `brief` leaves out the
+## count of comparisons, for a line that stands over a whole set of blocks.
+#' @keywords internal
+#' @noRd
+ilm_contrast_notes <- function(x, brief = FALSE) {
+  out <- character(0)
+  lev <- sprintf("%.0f%%", 100 * attr(x, "level"))
+  across <- if (brief) "within each block" else paste("across all", nrow(x), "comparisons")
+  if (x$adjust[1] == "max_t" && !brief)
+    out <- c(out, paste0("  Intervals hold jointly at ", lev, " ", across, "."))
+  ## Holm and BH have no intervals of their own, so the intervals' kind is
+  ## stated beside the p-values they do not match
+  if (x$adjust[1] == "holm")
+    out <- c(out, paste0("  p_adj is Holm's. The intervals are Bonferroni's, at ", lev,
+                         " ", across, ";\n  one that excludes 0 is always a ",
+                         "comparison Holm's method also finds significant."))
+  if (x$adjust[1] == "BH")
+    out <- c(out, paste0("  p_adj is Benjamini-Hochberg's. The intervals are NOT adjusted: ",
+                         "a false-discovery-rate\n  adjustment has no simultaneous interval."))
+  ## the scale of a trend, where there is one
+  if (identical(attr(x, "trend_scale"), "per_step"))
+    out <- c(out, paste0("  The linear trend is the change per step between equally spaced ",
+                         "levels; higher orders are on the\n  orthonormal scale, ",
+                         "which has no natural unit. The levels are taken as ",
+                         "equally spaced."))
+  if (isTRUE(attr(x, "poly_omitted") > 0L))
+    out <- c(out, paste0("  The factor has ", attr(x, "poly_levels"), " levels, so ",
+                         attr(x, "poly_levels") - 1L, " trends; the highest ",
+                         attr(x, "poly_omitted"), " were not estimated (poly_max). ",
+                         "poly_max = Inf estimates them all."))
+  out
 }

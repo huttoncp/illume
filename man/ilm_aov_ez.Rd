@@ -2,6 +2,8 @@
 % Please edit documentation in R/ilm_aov_ez.R, R/zzz-iml-aliases.R
 \name{ilm_aov_ez}
 \alias{ilm_aov_ez}
+\alias{print.ilm_aov_ez}
+\alias{summary.ilm_aov_ez}
 \alias{iml_aov_ez}
 \title{Factorial and repeated-measures ANOVA}
 \usage{
@@ -19,8 +21,17 @@ ilm_aov_ez(
   posthoc = "auto",
   alpha = 0.05,
   correction = c("auto", "GG", "HF", "none"),
+  max_x_order = Inf,
+  poly_max = 2,
+  ordinal_contrasts = c("poly", "pairs"),
+  ws_error = c("contrast", "pooled"),
+  adjust = c("default", "holm", "bonferroni", "BH", "none"),
   verbose = TRUE
 )
+
+\method{print}{ilm_aov_ez}(x, digits = 3, sets = c("default", "all"), ...)
+
+\method{summary}{ilm_aov_ez}(object, digits = 3, sets = c("default", "all"), ...)
 }
 \arguments{
 \item{id}{Column identifying the participant.}
@@ -50,23 +61,104 @@ because the design fixed the fixed effects before any data were seen.}
 \item{fun_aggregate}{Applied when a participant has several rows per cell.
 Defaults to the mean, with a message saying it happened.}
 
-\item{posthoc}{Follow a significant effect with pairwise comparisons.
-\code{"auto"} does it for significant effects involving a factor with three or
-more levels; \code{FALSE} never does; a character vector names effects.}
+\item{posthoc}{Follow a significant effect with comparisons. \code{"auto"} does
+it for each term whose p-value is below \code{alpha}, except a main effect of a
+two-level factor (its F test is the comparison), and except a term that a
+followed-up term of more factors contains: with A, A:B and A:B:C all
+significant, only A:B:C is followed up, and a note names the others.
+\code{TRUE} is the same as \code{"auto"}. \code{FALSE} never does. A character vector
+names terms, as \code{"A:B"} with the factors' names in any order; a named term
+is followed up whatever its p-value and order, and a name that is not a
+term is refused with the list of terms.
 
-\item{alpha}{Threshold for deciding what \code{posthoc} follows up, and for
-flagging sphericity.}
+A term's follow-ups are its simple effects: each factor of the term in
+turn, compared within every combination of the levels of the others, so
+that a 2 x 2 interaction gets each factor's comparison at each level of
+the other, in both directions. A main effect gets its pairwise
+comparisons. A term with a covariate gets the covariate's slope at each
+level of the factor, and the differences between them.}
+
+\item{alpha}{Threshold, a number between 0 and 1, for deciding what
+\code{posthoc} follows up, and for flagging sphericity.}
 
 \item{correction}{Sphericity correction applied to the reported p-value:
 \code{"auto"} (Greenhouse-Geisser when Mauchly's test rejects), \code{"GG"},
 \code{"HF"}, or \code{"none"}.}
 
+\item{max_x_order}{The largest number of factors in a term that
+\code{posthoc = "auto"} follows up: \code{Inf} (the default, no cap) or a whole
+number of 2 or more. A term named in \code{posthoc} is not capped. When a term
+is over the cap, the lower-order terms it contains are followed up in its
+place.}
+
+\item{poly_max}{The highest trend order the follow-ups of an ordered factor
+estimate: \code{Inf} (all k - 1 trends of k levels) or a whole number of 1 or
+more. The default is 2, the linear and quadratic trends. When it leaves
+higher trends out, a note says so.}
+
+\item{ordinal_contrasts}{\code{"poly"} (the default) follows up a factor that R
+marks as ordered by its trends, the orthogonal polynomial contrasts of
+its means across its levels, whatever contrasts the factor carries (a
+note says so when it carries others; \code{\link[=ilm_emmeans]{ilm_emmeans()}} and \code{\link[=ilm_contrast]{ilm_contrast()}}
+take any). The linear trend is the change per step between equally
+spaced levels; higher trends are on the orthonormal scale, which has no
+natural unit; the levels are taken as equally spaced. An ordered factor
+crossed with an unordered one gets its trends within each level of the
+unordered factor, the unordered factor's pairwise differences in each of
+those trends, and the unordered factor's pairwise comparisons within each
+level of the ordered one; two ordered factors get their trend-by-trend
+products as well. All are stored. The print shows the first two sets when
+the ordered factor is within subjects and the first and third when it is
+between, and \code{sets = "all"} shows every set. \code{"pairs"} treats ordered
+factors as unordered.}
+
+\item{ws_error}{The error of the follow-up comparisons. \code{"contrast"} (the
+default) takes each comparison's error from the participants' own scores
+for it -- a person's trend score, difference score or mean -- with the
+variance pooled across the between-participants groups, on N - g df
+(N participants, g groups). It assumes nothing about the covariance of the
+within-participants cells, so it needs no sphericity correction.
+\code{"pooled"} uses the companion mixed model's single pooled error instead
+(compound symmetry, Satterthwaite's df). With \code{engine = "mixed"}, or with
+a covariate in the design, which a participant's score does not adjust
+for, the follow-ups come from the mixed model, and a note says so. The
+follow-ups' estimates are the same either way; their standard errors,
+df and p-values are not.}
+
+\item{adjust}{How the follow-up p-values are adjusted, within each block of
+comparisons (one combination of the levels of the factors held still):
+\code{"default"} (the single-step studentized maximum, which is Tukey's method
+on pairwise comparisons that share one error, and Holm's method for
+trends, for the differences and products of trends, and for pairwise
+comparisons that each have an error of their own, as those within
+participants do under \code{ws_error = "contrast"}), \code{"holm"}, \code{"bonferroni"}, \code{"BH"} or
+\code{"none"}; as in \code{\link[=ilm_contrast]{ilm_contrast()}}. Intervals follow the adjustment where
+it has one: Holm's p-values come with Bonferroni's intervals, and
+Benjamini and Hochberg's with unadjusted ones, as each print says.}
+
 \item{verbose}{Narrate the checks.}
+
+\item{x, object}{An \code{ilm_aov_ez()} result, for \code{print()} and \code{summary()}.
+\code{print()} shows the table, the sphericity
+tests that could be made, the follow-up comparisons and the notes;
+\code{summary()} shows the same with the sphericity table in full, with the
+correction each effect's reported p-value used. It also shows each
+effect's sums of squares and partial eta squared, beside the generalized
+eta squared.}
+
+\item{digits}{Digits shown by \code{print()} and \code{summary()}.}
+
+\item{sets}{\code{"default"} (the sets of follow-up comparisons a term's factors
+call for, as \code{ordinal_contrasts} describes) or \code{"all"} (every set that was
+stored), for \code{print()} and \code{summary()}.}
+
+\item{...}{Not used.}
 }
 \value{
 An object of class \code{"ilm_aov_ez"}: \code{anova} (the table),
 \code{sphericity}, \code{fit} (the companion \code{\link[=ilm_model]{ilm_model()}}), \code{posthoc}, \code{notes},
-and the design.
+and the design. \code{\link[=ilm_emmeans]{ilm_emmeans()}} and \code{\link[=ilm_trends]{ilm_trends()}} accept it and use
+\code{fit}.
 }
 \description{
 Specify the design by naming columns -- the participant, the outcome, which

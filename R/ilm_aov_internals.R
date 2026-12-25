@@ -59,6 +59,16 @@ ilm_aov_marshal <- function(data, id, dv, between, within, covariate,
   d <- data[, unique(need), drop = FALSE]
   d[[id]] <- factor(d[[id]])
   for (v in c(between, within)) d[[v]] <- factor(d[[v]])
+  ## which factors R marks as ordered, and which of those carry contrasts of
+  ## their own: the follow-ups use polynomial trends for the first, and say so
+  ## for the second
+  ord <- vapply(c(between, within), function(v) is.ordered(d[[v]]), TRUE)
+  custom <- vapply(c(between, within), function(v) {
+    x <- data[[v]]
+    is.ordered(x) && !is.null(attr(x, "contrasts")) &&
+      !isTRUE(all.equal(unname(stats::contrasts(x)),
+                        unname(stats::contr.poly(nlevels(x)))))
+  }, TRUE)
   if (!is.numeric(d[[dv]]))
     stop("`dv` (", dv, ") is a ", class(d[[dv]])[1], ". An ANOVA needs a ",
          "numeric outcome. For a categorical outcome use ilm_model() with the ",
@@ -149,7 +159,8 @@ ilm_aov_marshal <- function(data, id, dv, between, within, covariate,
   } else data.frame(.one = factor("a"))
 
   list(Y = Y, bdat = bdat, idata = idata, dropped = dropped, n_na = n_na,
-       aggregated = aggregated, nsub = nrow(Y), cells = lv)
+       aggregated = aggregated, nsub = nrow(Y), cells = lv, ordered = ord,
+       custom_contrasts = custom)
 }
 
 #' Within-participant contrast matrices, one per within-subject term
@@ -262,64 +273,4 @@ ilm_aov_sphericity <- function(E, P, df_e_b) {
   p2 <- stats::pchisq(z, f + 4, lower.tail = FALSE)
   list(gg = min(max(gg, 1 / q), 1), hf = min(hf, 1), W = exp(logW),
        p_mauchly = p1 + w2 * (p2 - p1))
-}
-
-#' Simple effects: what a two-way interaction is actually made of
-#'
-#' Comparing every cell of a 3-by-3 gives thirty-six differences, and most of
-#' them move both factors at once, so they answer a question nobody asked. What
-#' takes an interaction apart is the simple effect -- hold one factor fixed and
-#' compare the levels of the other -- and it is worth having in both
-#' directions, because "the arms differ at week 6" and "the drug arm changes
-#' over time" are different findings and a study can have either without the
-#' other.
-#'
-#' Each family is adjusted within itself. Holding `b` at one level and
-#' comparing the levels of `a` is one family of comparisons; doing it at the
-#' next level of `b` is another.
-#'
-#' @param fit The companion mixed model.
-#' @param fp Exactly two factor names.
-#' @param m The marshalled data, for the levels.
-#' @return A list with one entry per direction, each a named list of
-#'   [ilm_contrast()] results.
-#' @keywords internal
-#' @noRd
-ilm_aov_simple <- function(fit, fp, m) {
-  lev_of <- function(v) {
-    z <- if (v %in% names(m$bdat)) m$bdat[[v]] else m$idata[[v]]
-    levels(droplevels(factor(z)))
-  }
-  one_way <- function(a, b) {
-    if (length(lev_of(a)) < 2L) return(NULL)
-    out <- list()
-    for (L in lev_of(b)) {
-      r <- tryCatch({
-        at <- stats::setNames(list(factor(L, levels = lev_of(b))), b)
-        ilm_contrast(ilm_emmeans(fit, a, at = at))
-      }, error = function(e) NULL)
-      if (!is.null(r)) out[[paste0(b, " = ", L)]] <- r
-    }
-    if (length(out)) out else NULL
-  }
-  res <- list()
-  d1 <- one_way(fp[1], fp[2])
-  d2 <- one_way(fp[2], fp[1])
-  if (!is.null(d1)) res[[paste0(fp[1], " within each ", fp[2])]] <- d1
-  if (!is.null(d2)) res[[paste0(fp[2], " within each ", fp[1])]] <- d2
-  if (!length(res)) return(NULL)
-  structure(res, class = "ilm_simple_effects")
-}
-
-#' @export
-print.ilm_simple_effects <- function(x, ...) {
-  for (dir in names(x)) {
-    cat("  ~ ", dir, " ~\n", sep = "")
-    for (at in names(x[[dir]])) {
-      cat("    [", at, "]\n", sep = "")
-      print(x[[dir]][[at]])
-      cat("\n")
-    }
-  }
-  invisible(x)
 }

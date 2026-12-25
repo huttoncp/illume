@@ -15,10 +15,12 @@ ilm_contrast(object, ...)
   object,
   method = c("pairwise", "trt.vs.ctrl", "poly"),
   ref = NULL,
-  adjust = c("max_t", "bonferroni", "none"),
+  adjust = c("max_t", "bonferroni", "holm", "BH", "none"),
   level = 0.95,
   nsim = 20000L,
   seed = 1L,
+  poly_max = Inf,
+  trend_scale = c("orthonormal", "per_step"),
   ...
 )
 }
@@ -34,13 +36,25 @@ the levels are ordered and equally spaced.}
 
 \item{ref}{Reference level for \code{"trt.vs.ctrl"}.}
 
-\item{adjust}{\code{"max_t"}, \code{"bonferroni"} or \code{"none"}.}
+\item{adjust}{\code{"max_t"}, \code{"bonferroni"}, \code{"holm"}, \code{"BH"} or \code{"none"}.}
 
 \item{level}{Confidence level for the family.}
 
 \item{nsim}{Draws used to find the studentized-maximum critical value.}
 
 \item{seed}{Random seed for that simulation.}
+
+\item{poly_max}{For \code{method = "poly"}: the highest trend order to estimate,
+\code{Inf} (the default: all k - 1 trends of k levels) or a whole number of 1
+or more. The print says when higher orders were left out.}
+
+\item{trend_scale}{For \code{method = "poly"}: \code{"orthonormal"} (the default,
+the columns of \code{\link[stats:contrast]{stats::contr.poly()}}) or \code{"per_step"}. With \code{"per_step"}
+the linear trend is the change per step between equally spaced levels, the
+slope of the means on 1, 2, ..., k, so that two levels give the
+difference of the two means and three give half the difference of the
+ends. Trends of higher order stay orthonormal: they have no natural unit.
+Either way the levels are taken as equally spaced.}
 }
 \value{
 A data frame with \code{contrast}, \code{estimate}, \code{se}, \code{df}, \code{lower},
@@ -71,6 +85,13 @@ rather than bootstrapped. This is the same construction
 \code{"bonferroni"} is the conservative fallback and \code{"none"} is there for
 comparisons chosen in advance. With a single contrast there is nothing to
 adjust and the column reads \code{"none"} whatever was asked.
+
+\code{"holm"} and \code{"BH"} (Benjamini and Hochberg's false discovery rate) adjust
+the p-values by \code{\link[stats:p.adjust]{stats::p.adjust()}} within the call. Neither has a joint
+interval of its own, so the intervals are labelled: under \code{"holm"} they are
+Bonferroni's, so that an interval that excludes 0 is always a comparison
+Holm's method also finds significant, and under \code{"BH"} they are unadjusted.
+The print says which.
 }
 
 \examples{
